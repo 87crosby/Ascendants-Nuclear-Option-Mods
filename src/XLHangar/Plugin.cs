@@ -9,7 +9,7 @@ namespace XLHangar
 {
     /// <summary>XL Hangar 2: one building, hangar_xl, for aircraft that no hangar of the game holds. The building is put together when the game
     /// starts (Building.cs) from the shapes and surfaces in XLHangar.xlh; the working parts (doors, spawning, damage, repair, capture) are the game's own.</summary>
-    [BepInPlugin(Guid, "XL Hangar", "2.0.0")]
+    [BepInPlugin(Guid, "XL Hangar", "2.0.1")]
     [BepInProcess("NuclearOption.exe")]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -32,7 +32,7 @@ namespace XLHangar
             OpenHelicopterStarts = Config.Bind("Routing", "OpenHelicopterStarts", true, "AI helicopters and tiltrotors do not start inside the XL hangar, they need open sky. Players still can.");
             Hall.BeginRead(Path.Combine(Path.GetDirectoryName(Info.Location), "XLHangar.xlh"));
             var harmony = new Harmony(Guid);
-            foreach (var type in new[] { typeof(Registration), typeof(OfferedAircraft), typeof(AcceptedAircraft), typeof(HelicopterStarts), typeof(RunwayEnd), typeof(RunwayEndKeep), typeof(TaxiExit), typeof(TaxiThrust), typeof(TaxiTurn) })
+            foreach (var type in new[] { typeof(Registration), typeof(OfferedAircraft), typeof(AcceptedAircraft), typeof(HelicopterStarts), typeof(RunwayEnd), typeof(RunwayEndKeep), typeof(TaxiExit), typeof(TaxiThrust), typeof(TaxiTurn), typeof(TakeoffQueue) })
             {
                 try { harmony.CreateClassProcessor(type).Patch(); }
                 catch (Exception e) { Log.LogError(type.Name + " does not fit this version of the game: " + e); }
