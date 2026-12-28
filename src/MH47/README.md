@@ -1,6 +1,6 @@
 # Ascendant's MH-47G Chinook
 
-Heavy special operations transport helicopter with tandem rotors, a rear ramp, door guns and a cargo hook. Pre-release: only short test flights so far.
+Heavy special operations transport helicopter with tandem rotors, a rear ramp, door guns and a cargo hook.
 
 - Version 0.1.0 for Nuclear Option 0.35.4
 - Plugin ID `local.mh47`, assembly `MH47.Runtime.dll`
