@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup><BaseIntermediateOutputPath>D:\NOMM-Release\xl\obj\</BaseIntermediateOutputPath></PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion>
+    <AssemblyName>XLHangar</AssemblyName><RootNamespace>XLHangar</RootNamespace><Version>2.0.0</Version>
+    <GameRoot Condition="'$(GameRoot)' == ''">D:\NOMM-Release\game</GameRoot>
+    <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
+    <OutputPath>D:\NOMM-Release\xl\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <DebugType>none</DebugType><Deterministic>true</Deterministic><GenerateDependencyFile>false</GenerateDependencyFile>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameRoot)\BepInEx\core\BepInEx.dll;$(GameRoot)\BepInEx\core\0Harmony.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\Mirage.dll;$(Managed)\UnityEngine.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\UnityEngine.PhysicsModule.dll;$(Managed)\UnityEngine.AudioModule.dll;$(Managed)\UniTask.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>
