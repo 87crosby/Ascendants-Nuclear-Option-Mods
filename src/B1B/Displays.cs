@@ -1,0 +1,967 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using HarmonyLib;
+using UnityEngine;
+
+namespace B1B
+{
+    /// <summary>
+    /// Drives the twelve display faces of the local player's B-1B. The main thread fills one set of readings,
+    /// a worker thread draws one page at a time, the main thread uploads it one or more frames later.
+    /// Face, engine and part references are serialized with the inactive prefab, so each spawned aircraft has its own.
+    /// Aircraft of other players and of the AI allocate no texture, no material and no thread.
+    /// The real aircraft has no glass control panel on the pedestal: that page is our modernisation.
+    /// </summary>
+    public sealed partial class Displays : MonoBehaviour
+    {
+        internal enum Page { Flight, Map, Engines, Fuel, Wing, Stores, Status, Camera, Systems, Targets, Control }
+        // Refresh period in seconds while seated, first page and brightness group of each face, in the order of Cockpit.Faces.
+        static readonly string[] Names={"ScreenL","ScreenR","ScreenL2","ScreenR2","ScreenCam","ScreenSys","ScreenPed","ScreenB1","ScreenB2","ScreenA1","ScreenA2","ScreenAC"};
+        static readonly float[] Period={.066f,.16f,.2f,.4f,.2f,.25f,.25f,2f,2f,2f,2f,2f};
+        static readonly Page[] First={Page.Flight,Page.Map,Page.Flight,Page.Stores,Page.Camera,Page.Systems,Page.Control,Page.Map,Page.Status,Page.Fuel,Page.Engines,Page.Targets};
+        internal const int Front=7;                                 // faces the pilot can touch
+        const int CameraFace=4;
+        static readonly string[] Slots={"nozzle_L","engine_L","engine_R","nozzle_R"};   // engines 1 to 4
+        static readonly float[] Levels={.16f,.30f,.50f,.74f,1f};    // emission of the five brightness steps
+        const float SeeOutside=40f;                                 // metres from which an outside camera still gets live pages
+
+        public MeshRenderer[] faces;
+        public Vector3[] centres;
+        public Quaternion[] turns;
+        public Turbojet[] jets;
+        public UnitPart[] owners;
+
+        sealed class Face
+        {
+            internal MeshRenderer renderer;
+            internal CockpitFace shape;
+            internal Page page;
+            internal float due;
+            internal Texture2D picture;
+            internal Material material;
+            internal readonly InstrumentPanel.Zone[] zones=new InstrumentPanel.Zone[48];
+            internal int zoneCount;
+            internal bool dark;
+        }
+        Face[] glass;
+        Aircraft aircraft;
+        VideoDisplay video;
+        int brightness=3,aimed=-1;
+        Touch finger;
+        float range=80,ignitionUntil=-1;
+        internal bool Seated {get;private set;}
+        /// <summary>Lamps of the front panel, set with every sample of the readings. 0 without power.</summary>
+        internal int Lamps {get;private set;}
+        internal float Gain=>Levels[brightness];
+
+        // ---- worker ----
+        InstrumentPanel panel;
+        Readings readings;
+        Thread painter;
+        AutoResetEvent go;
+        volatile int stage;                                         // 0 free, 1 drawing, 2 ready for upload
+        volatile bool stop;
+        volatile Exception fault;
+        int job;
+        Page jobPage;
+        internal long pagesDrawn;                                   // read by the in-game check
+
+        internal static void Install(Aircraft a,MeshRenderer left,MeshRenderer right,MeshRenderer left2,MeshRenderer right2)
+        {
+            var d=a.gameObject.AddComponent<Displays>();
+            var table=Cockpit.Faces;
+            if(table.Length!=Names.Length)throw new InvalidOperationException("B1B display table has "+table.Length+" faces");
+            d.faces=new MeshRenderer[table.Length];d.centres=new Vector3[table.Length];d.turns=new Quaternion[table.Length];
+            for(int i=0;i<table.Length;i++)
+            {
+                if(table[i].name!=Names[i])throw new InvalidOperationException("B1B display order: "+table[i].name);
+                if(!Model.Screens.TryGetValue(Names[i],out var face) || !face)throw new InvalidOperationException("B1B display missing: "+Names[i]);
+                // Kept in the frame of the mesh, so aiming stays exact when the cockpit part moves or is unparented.
+                d.faces[i]=face;
+                d.centres[i]=face.transform.InverseTransformPoint(a.transform.TransformPoint(table[i].centre));
+                float apart=Vector3.Distance(d.centres[i],face.localBounds.center);
+                if(apart>.02f)Debug.LogError($"[B1B] Cockpit.g.cs is not from this art: {Names[i]} is {apart*1000:0} mm away, touch will miss");
+                d.turns[i]=Quaternion.Inverse(face.transform.rotation)*a.transform.rotation*Quaternion.LookRotation(-table[i].normal,table[i].up);
+            }
+            if(d.faces[0]!=left || d.faces[1]!=right || d.faces[2]!=left2 || d.faces[3]!=right2)throw new InvalidOperationException("B1B display faces are swapped");
+            d.jets=new Turbojet[4];d.owners=new UnitPart[4];
+            foreach(var jet in a.GetComponentsInChildren<Turbojet>(true))
+            {
+                var part=jet.GetComponentInParent<UnitPart>(true);
+                int i=part?Array.IndexOf(Slots,part.name):-1;
+                if(i<0)continue;
+                if(d.jets[i])throw new InvalidOperationException("Two engines on "+part.name);
+                d.jets[i]=jet;d.owners[i]=part;
+            }
+            for(int i=0;i<4;i++)if(!d.jets[i])throw new InvalidOperationException("B1B engine display: no engine on "+Slots[i]);
+        }
+
+        // References are taken while the aircraft is still one hierarchy. In flight the game unparents its parts.
+        void Awake()
+        {
+            aircraft=GetComponent<Aircraft>();
+            video=GetComponent<VideoDisplay>();
+            Bind();
+        }
+
+        bool Mine=>aircraft && GameManager.GetLocalAircraft(out var local) && local==aircraft;
+
+        void Begin()
+        {
+            glass=new Face[faces.Length];
+            for(int i=0;i<glass.Length;i++)
+                glass[i]=new Face{renderer=faces[i],shape=Cockpit.Faces[i],page=First[i],due=Time.unscaledTime};
+            panel=new InstrumentPanel();
+            readings=new Readings();
+            go=new AutoResetEvent(false);
+            painter=new Thread(Paint){IsBackground=true,Name="B1B glass",Priority=System.Threading.ThreadPriority.BelowNormal};
+            painter.Start();
+        }
+
+        void Paint()
+        {
+            while(true)
+            {
+                go.WaitOne();
+                if(stop)return;
+                try
+                {
+                    Draw(jobPage);
+                    panel.Shrink();
+                }
+                catch(Exception e){fault=e;}                        // reported on the main thread, see Collect
+                stage=2;
+            }
+        }
+        void Draw(Page page)
+        {
+            bool tall=page<Page.Camera;
+            if(page==Page.Control)panel.Canvas(InstrumentPanel.TouchW,InstrumentPanel.TouchH);
+            else if(tall)panel.Canvas(InstrumentPanel.TallW,InstrumentPanel.TallH);
+            else panel.Canvas(InstrumentPanel.WideW,InstrumentPanel.WideH);
+            if(readings.dark){panel.Blank();return;}
+            switch(page)
+            {
+                case Page.Flight:panel.Flight(readings);break;
+                case Page.Map:panel.Map(readings);break;
+                case Page.Engines:panel.Engines(readings);break;
+                case Page.Fuel:panel.Fuel(readings);break;
+                case Page.Wing:panel.Wing(readings);break;
+                case Page.Stores:panel.Stores(readings);break;
+                case Page.Status:panel.Status(readings);break;
+                case Page.Camera:panel.Sensor(readings);break;
+                case Page.Systems:panel.Overview(readings);break;
+                case Page.Targets:panel.Targets(readings);break;
+                case Page.Control:panel.Control(readings);break;
+            }
+        }
+
+        void Update()
+        {
+            if(!Mine){Seated=false;return;}
+            bool inside=CameraStateManager.cameraMode==CameraMode.cockpit;
+            float slow=1;
+            if(!inside)
+            {
+                var eye=Camera.main;
+                if(!eye || !faces[0] || (eye.transform.position-faces[0].transform.position).sqrMagnitude>SeeOutside*SeeOutside){Seated=false;return;}
+                slow=6;
+            }
+            if(glass==null)Begin();
+            bool online=aircraft.cockpit && !aircraft.cockpit.IsDetached() && aircraft.cockpit.hitPoints>0;
+            Seated=inside && online;
+            Keys(Seated);
+            if(stage==2)Collect();
+            if(stage==0)Send(online,slow);
+        }
+
+        void Send(bool online,float slow)
+        {
+            float now=Time.unscaledTime,worst=0;
+            int pick=-1;
+            for(int i=0;i<glass.Length;i++)
+            {
+                var f=glass[i];
+                if(!f.renderer || f.due>now || !online && f.dark)continue;
+                float late=1+(now-f.due)/(Period[i]*slow);
+                if(late>worst){worst=late;pick=i;}
+            }
+            if(pick<0)return;
+            var face=glass[pick];
+            job=pick;jobPage=face.page;
+            face.due=now+Period[pick]*slow;
+            face.dark=!online;
+            readings.dark=!online;
+            if(online)Sample(face.page,now);else Lamps=0;
+            readings.nativeFeed=video && video.native;
+            panel.hover=pick==aimed?finger:Touch.None;
+            stage=1;
+            go.Set();
+        }
+
+        const float Retry=5;
+        readonly bool[] reported=new bool[Enum.GetValues(typeof(Page)).Length];
+        void Collect()
+        {
+            var face=glass[job];
+            if(fault!=null)
+            {
+                // A page error must be seen in the log, once for each page. The face keeps its last picture and is drawn again
+                // after a few seconds, or at once when the pilot picks another page.
+                if(!reported[(int)jobPage])
+                {
+                    reported[(int)jobPage]=true;
+                    Debug.LogError("[B1B] display page "+jobPage+" on "+Names[job]+" failed, trying again every "+Retry+" s");
+                    Debug.LogException(fault);
+                }
+                fault=null;face.due=Time.unscaledTime+Retry;stage=0;
+                return;
+            }
+            if(face.renderer)
+            {
+                if(!face.material)Connect(face,panel.Width,panel.Height);
+                var target=face.picture.GetRawTextureData<Color32>();
+                if(target.Length!=panel.Pixels.Length)throw new InvalidOperationException("B1B page size on "+Names[job]);
+                target.CopyFrom(panel.Pixels);
+                face.picture.Apply(false);
+                Array.Copy(panel.zones,face.zones,panel.zoneCount);
+                face.zoneCount=panel.zoneCount;
+                if(jobPage==Page.Camera && !readings.dark && video)video.Compose(face.picture);
+                Light(face,job);
+                pagesDrawn++;
+            }
+            stage=0;
+        }
+
+        void Light(Face face,int index)
+        {
+            Texture shown=face.page==Page.Camera && jobPage==Page.Camera && video && video.Composite?video.Composite:face.picture;
+            if(face.material.mainTexture!=shown)
+            {
+                face.material.mainTexture=shown;
+                if(face.material.HasProperty("_BaseMap"))face.material.SetTexture("_BaseMap",shown);
+                face.material.SetTexture("_EmissionMap",shown);
+            }
+            face.material.SetColor("_EmissionColor",Color.white*(Gain*(index==aimed?1.15f:1f)));
+        }
+        /// <summary>The camera page goes back to its own texture before the camera picture is destroyed. An empty emission map would glow white.</summary>
+        internal void Forget(Texture lost)
+        {
+            if(glass==null)return;
+            foreach(var f in glass)
+            {
+                if(!f.material || f.material.mainTexture!=lost)continue;
+                f.material.mainTexture=f.picture;
+                if(f.material.HasProperty("_BaseMap"))f.material.SetTexture("_BaseMap",f.picture);
+                f.material.SetTexture("_EmissionMap",f.picture);
+            }
+        }
+        /// <summary>A face shows the camera page, so the camera has to run.</summary>
+        internal bool WantsVideo=>glass!=null && Seated && (glass[CameraFace].page==Page.Camera || glass[CameraFace+1].page==Page.Camera);
+
+        // Lit material with an emission map, the two-keyword variant that the player build contains for native displays.
+        static void Connect(Face face,int w,int h)
+        {
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,InstrumentPanel.Mips,false)
+            {
+                name="B1B_"+face.shape.name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4,mipMapBias=-.45f
+            };
+            var mat=new Material(face.renderer.sharedMaterial){name="B1B_"+face.shape.name};
+            var tint=new Color(.28f,.28f,.28f);                     // low reflectance keeps contrast against a bright sky
+            mat.color=tint;
+            mat.mainTexture=tex;
+            if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",tint);
+            if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
+            if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.09f);
+            if(!mat.HasProperty("_EmissionMap") || !mat.HasProperty("_EmissionColor"))throw new InvalidOperationException("B1B display material has no emission: "+mat.shader.name);
+            mat.EnableKeyword("_EMISSION");
+            if(mat.HasProperty("_SpecularHighlights"))
+            {
+                mat.SetFloat("_SpecularHighlights",0);
+                mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            }
+            mat.SetTexture("_EmissionMap",tex);
+            face.picture=tex;face.material=mat;
+            face.renderer.sharedMaterial=mat;
+        }
+
+        void OnDestroy()
+        {
+            stop=true;
+            if(go!=null)
+            {
+                go.Set();
+                painter.Join(200);
+                go.Dispose();
+            }
+            if(glass==null)return;
+            foreach(var f in glass)
+            {
+                if(f.picture)Destroy(f.picture);
+                if(f.material)Destroy(f.material);
+            }
+        }
+
+        // ---- touch ----
+        // Hold Right Ctrl: the point in the middle of the view (or the free mouse pointer) is the finger. The key under it
+        // lights up, the middle mouse button presses it. Right Ctrl with 1, 2, 4, 5 steps the page of the left, right,
+        // systems and camera face, 3 the brightness, 0 restores all faces.
+        void Keys(bool online)
+        {
+            bool armed=online && Application.isFocused && Time.timeScale>0 && Input.GetKey(KeyCode.RightControl) &&
+                !DynamicMap.mapMaximized && !RadialMenuMain.IsInUse();
+            int face=-1;
+            var touch=Touch.None;
+            if(armed)
+            {
+                var state=SceneSingleton<CameraStateManager>.i;
+                var overlay=state?state.cockpitCamRender:null;
+                var eye=overlay && overlay.isActiveAndEnabled?overlay:Camera.main;
+                if(eye)
+                {
+                    var pointer=Cursor.visible && Cursor.lockState!=CursorLockMode.Locked?Input.mousePosition:new Vector3(Screen.width*.5f,Screen.height*.5f);
+                    face=HitTest(eye.ScreenPointToRay(pointer),out touch);
+                }
+            }
+            if(face!=aimed || touch!=finger)
+            {
+                if(aimed>=0)glass[aimed].due=0;
+                aimed=face;finger=touch;
+                if(face>=0)glass[face].due=0;
+            }
+            if(ignitionUntil>0 && Time.unscaledTime>ignitionUntil)ignitionUntil=-1;
+            if(!armed)return;
+            if(Input.GetMouseButtonDown(2) && face>=0)
+            {
+                if(touch!=Touch.None)Press(face,touch);
+                else Step(face);
+            }
+            if(Input.GetKeyDown(KeyCode.Alpha1))Step(0);
+            if(Input.GetKeyDown(KeyCode.Alpha2))Step(1);
+            if(Input.GetKeyDown(KeyCode.Alpha4))Step(5);
+            if(Input.GetKeyDown(KeyCode.Alpha5))Step(CameraFace);
+            if(Input.GetKeyDown(KeyCode.Alpha3)){brightness=(brightness+Levels.Length-1)%Levels.Length;Refresh();}
+            if(Input.GetKeyDown(KeyCode.Alpha0)){for(int i=0;i<glass.Length;i++)glass[i].page=First[i];brightness=3;range=80;Refresh();}
+        }
+        void Refresh(){foreach(var f in glass)f.due=0;}
+
+        void Step(int i)
+        {
+            var f=glass[i];
+            if(f.page==Page.Control)return;
+            f.page=f.page<Page.Camera?(Page)(((int)f.page+1)%7):(Page)((int)Page.Camera+((int)f.page-(int)Page.Camera+1)%3);
+            f.due=0;
+        }
+
+        /// <summary>Front face under the ray and the key on it. Uses the generated face table and the page as it is drawn now.</summary>
+        internal int HitTest(Ray ray,out Touch touch)
+        {
+            touch=Touch.None;
+            int hit=-1;float nearest=3f;                            // metres
+            for(int i=0;i<Front;i++)
+            {
+                var f=glass[i];
+                if(!f.renderer)continue;
+                var frame=f.renderer.transform;
+                var turn=frame.rotation*turns[i];
+                var into=turn*Vector3.forward;
+                float den=Vector3.Dot(into,ray.direction);
+                if(den<=.05f)continue;                              // seen from behind or edge on
+                Vector3 centre=frame.TransformPoint(centres[i]),right=turn*Vector3.right,up=turn*Vector3.up;
+                float t=Vector3.Dot(centre-ray.origin,into)/den;
+                // The upper keys of the frame carry the names of the page tabs, in the same order (cabin.py, main_panel). They stand
+                // in front of the glass, so the ray meets them first and at another place than the panel plane.
+                float k=t-KeyProud/den;
+                if(k>0 && k<nearest)
+                {
+                    var top=ray.GetPoint(k)-centre;
+                    var key=FrameKey(i,Vector3.Dot(top,right),Vector3.Dot(top,up),f.shape.size);
+                    if(key!=Touch.None){nearest=k;hit=i;touch=key;continue;}
+                }
+                t-=GlassProud/den;
+                if(t<=0 || t>=nearest)continue;
+                var p=ray.GetPoint(t)-centre;
+                float u=Vector3.Dot(p,right)/f.shape.size.x+.5f,v=Vector3.Dot(p,up)/f.shape.size.y+.5f;
+                if(u<0 || u>=1 || v<0 || v>=1)continue;
+                nearest=t;hit=i;
+                touch=f.picture?InstrumentPanel.Find(f.zones,f.zoneCount,u*f.picture.width,v*f.picture.height):Touch.None;
+            }
+            return hit;
+        }
+
+        // Metres in front of the panel plane of Cockpit.g.cs: the lit face and the key tops (cabin.py, display). check_glass.py compares them.
+        const float GlassProud=.006f,KeyProud=.019f;
+        const int Framed=6;                                         // faces with page keys in the frame: all of the front but the pedestal
+        static Touch FrameKey(int face,float x,float y,Vector2 size)
+        {
+            if(face>=Framed || Mathf.Abs(y-size.y*.5f-.0143f)>.008f)return Touch.None;
+            float pitch=(size.x-.030f)/6;
+            int i=Mathf.RoundToInt((x+(size.x-.030f)*.5f)/pitch);
+            bool tall=size.y>size.x;
+            return i<0 || i>=(tall?7:3)?Touch.None:(tall?Touch.Pfd:Touch.Cam)+i;
+        }
+
+        /// <summary>One press. Every aircraft action is the native call behind the matching key of the game.</summary>
+        internal void Press(int index,Touch touch)
+        {
+            var f=glass[index];
+            f.due=0;glass[6].due=0;
+            if(touch>=Touch.Pfd && touch<=Touch.Status){f.page=Page.Flight+(touch-Touch.Pfd);return;}
+            if(touch>=Touch.Cam && touch<=Touch.Tgt){f.page=Page.Camera+(touch-Touch.Cam);return;}
+            switch(touch)
+            {
+                case Touch.RangeUp:range=Mathf.Min(320,range*2);return;
+                case Touch.RangeDown:range=Mathf.Max(10,range*.5f);return;
+                case Touch.Dimmer:brightness=Mathf.Max(0,brightness-1);Refresh();return;
+                case Touch.Brighter:brightness=Mathf.Min(Levels.Length-1,brightness+1);Refresh();return;
+            }
+            if(!GameManager.flightControlsEnabled || !Mine)return;
+            Operate(touch);
+        }
+    }
+}
+
+namespace B1B
+{
+    // Actions and readings. Everything here runs on the main thread, only for the local player's aircraft.
+    public sealed partial class Displays
+    {
+        const float MacNose=22.27f,MacLength=4.675f;                // leading edge (m aft of the nose) and length of the mean chord
+        const float CgAhead=10f,CgBehind=5f;                        // caution band around the fuel schedule, % of the mean chord
+        const float AlphaCaution=14f;                               // degrees
+        const float WeakPart=Readings.Weak;
+        const float MachMargin=.02f,MachDelay=1f;                   // same margin as the red digits of the flight page; seconds
+        static readonly string[] BayNodes={"B1B_BayA_L","B1B_BayB_L","B1B_BayC_L"},BayOwners={"fuselage_F","fuselage_F","fuselage_R"};
+
+        static readonly AccessTools.FieldRef<SwingWingController,SwingWingController.SwingWingMode>
+            SweepMode=AccessTools.FieldRefAccess<SwingWingController,SwingWingController.SwingWingMode>("swingWingMode");
+        static readonly AccessTools.FieldRef<SwingWingController,float>
+            SweepToggled=AccessTools.FieldRefAccess<SwingWingController,float>("lastAutoToggle"),
+            MachFrom=AccessTools.FieldRefAccess<SwingWingController,float>("forwardMach"),MachFull=AccessTools.FieldRefAccess<SwingWingController,float>("sweptMach");
+        static readonly AccessTools.FieldRef<HighLiftDevice,float> Extended=AccessTools.FieldRefAccess<HighLiftDevice,float>("position");
+        static readonly AccessTools.FieldRef<FuelTank,bool>
+            Leaking=AccessTools.FieldRefAccess<FuelTank,bool>("isLeaking"),Burning=AccessTools.FieldRefAccess<FuelTank,bool>("onFire");
+        static readonly AccessTools.FieldRef<Turbojet,float>
+            FlowMin=AccessTools.FieldRefAccess<Turbojet,float>("fuelConsumptionMin"),FlowMax=AccessTools.FieldRefAccess<Turbojet,float>("fuelConsumptionMax");
+        static readonly AccessTools.FieldRef<Turbojet,JetNozzle[]> Outlets=AccessTools.FieldRefAccess<Turbojet,JetNozzle[]>("nozzles");
+
+        static readonly AccessTools.FieldRef<Weapon,Hardpoint> Pylon=AccessTools.FieldRefAccess<Weapon,Hardpoint>("hardpoint");
+        static readonly AccessTools.FieldRef<NavLights,bool> LampsOn=AccessTools.FieldRefAccess<NavLights,bool>("isOn");
+        internal static float Extension(HighLiftDevice d)=>Extended(d);
+
+        SwingWingController sweep;
+        FlightLimits limits;EngineVisuals[] petals;                 // placard values, drawn nozzle opening
+        SweepGuard guard;                                           // measures the wing bodies
+        UnitPart[] pieces;                                          // by health index of Readings
+        UnitPart leftWing,rightWing;
+        NavLights lamps;
+        HighLiftDevice[] slats,flaps;
+        Transform[] bays;UnitPart[] bayOwners;
+        FuelTank[] tanks;UnitPart[] tankParts;
+        readonly List<Airbase> home=new List<Airbase>(),fields=new List<Airbase>();
+        readonly List<MissionPosition.PositionResult> goals=new List<MissionPosition.PositionResult>();
+        readonly Dictionary<UnitDefinition,float> reach=new Dictionary<UnitDefinition,float>();
+        float nextHealth,nextMap,nextFuel,nextStores,nextBases,nextClock;
+        int minute=-1,healthKey=-1;
+
+        void Bind()
+        {
+            var parts=new Dictionary<string,UnitPart>();
+            foreach(var p in GetComponentsInChildren<UnitPart>(true))parts[p.name]=p;
+            parts["B1B"]=GetComponent<UnitPart>();                  // the root is still called B1B(Clone) until Unit.OnEnable
+            UnitPart Need(string n)=>parts.TryGetValue(n,out var p)?p:throw new KeyNotFoundException("B1B displays: no part "+n);
+            pieces=new UnitPart[2*Readings.Pieces];
+            for(int i=0;i<Readings.Pieces;i++)
+            {
+                string n=InstrumentPanel.Plan[i].part;
+                bool pair=n[n.Length-1]=='_' || n=="wing1_F" || n=="wing2_F";
+                pieces[i]=Need(pair?n+"L":n);
+                pieces[i+Readings.Pieces]=Need(pair?n+"R":n);
+            }
+            lamps=GetComponentInChildren<NavLights>(true);
+            leftWing=Need("wing1_L");rightWing=Need("wing1_R");
+            sweep=GetComponent<SwingWingController>();
+            if(!sweep)throw new InvalidOperationException("B1B displays: no swing wing");
+            guard=GetComponent<SweepGuard>();limits=GetComponent<FlightLimits>();
+            petals=new EngineVisuals[4];
+            foreach(var v in GetComponentsInChildren<EngineVisuals>(true))petals[Array.IndexOf(jets,v.jet)]=v;
+            if(!guard)throw new InvalidOperationException("B1B displays: no sweep read-back");
+            var front=new List<HighLiftDevice>();var rear=new List<HighLiftDevice>();
+            foreach(var h in GetComponentsInChildren<HighLiftDevice>(true))
+                (h.name.StartsWith("wing",StringComparison.Ordinal)?front:rear).Add(h);
+            slats=front.ToArray();flaps=rear.ToArray();
+            bays=new Transform[3];bayOwners=new UnitPart[3];
+            foreach(var t in GetComponentsInChildren<Transform>(true))
+            {
+                int i=Array.IndexOf(BayNodes,t.name);
+                if(i>=0)bays[i]=t;
+            }
+            for(int i=0;i<3;i++)bayOwners[i]=Need(BayOwners[i]);
+            tanks=GetComponentsInChildren<FuelTank>(true);
+            if(tanks.Length>16)throw new InvalidOperationException("B1B displays: "+tanks.Length+" tanks");
+            tankParts=new UnitPart[tanks.Length];
+            for(int i=0;i<tanks.Length;i++)tankParts[i]=tanks[i].GetComponentInParent<UnitPart>(true);
+        }
+
+        // ---- actions ----
+        void Operate(Touch touch)
+        {
+            var arms=aircraft.weaponManager;
+            switch(touch)
+            {
+                case Touch.SweepAuto:
+                    if(SweepMode(sweep)==SwingWingController.SwingWingMode.Auto)return;
+                    SweepMode(sweep)=SwingWingController.SwingWingMode.Auto;
+                    SweepToggled(sweep)=Time.timeSinceLevelLoad;
+                    Say("Wing sweep set to Auto");return;
+                case Touch.SweepFwd:Manual(0);return;
+                case Touch.SweepAft:Manual(1);return;
+                case Touch.SweepLess:Manual(Notch(-1));return;
+                case Touch.SweepMore:Manual(Notch(1));return;
+                case Touch.Gear:
+                    if(aircraft.radarAlt<=.2f)return;               // same guard as the gear key
+                    if(aircraft.gearState==LandingGear.GearState.LockedExtended)aircraft.SetGear(false);
+                    else if(aircraft.gearState==LandingGear.GearState.LockedRetracted)aircraft.SetGear(true);
+                    return;
+                case Touch.NavLights:aircraft.ToggleNavLights();return;
+                case Touch.Radar:if(aircraft.radar)aircraft.CmdToggleRadar();return;
+                case Touch.Assist:aircraft.TogglePitchLimiter();return;
+                case Touch.Counter:if(aircraft.countermeasureManager.GetActiveCountermeasure())aircraft.countermeasureManager.NextCountermeasure();return;
+                case Touch.WeaponPrev:arms.PreviousWeaponStation();return;
+                case Touch.WeaponNext:arms.NextWeaponStation();return;
+                case Touch.Ignition:
+                    if(ignitionUntil<0){ignitionUntil=Time.unscaledTime+3;return;}
+                    ignitionUntil=-1;aircraft.CmdToggleIgnition();return;
+            }
+            int station=touch-Touch.Station0;
+            if(station<0 || station>=aircraft.weaponStations.Count)return;
+            arms.currentWeaponStation=aircraft.weaponStations[station];
+            aircraft.SetActiveStation((byte)station);
+            SceneSingleton<CombatHUD>.i.ShowWeaponStation(arms.currentWeaponStation);
+        }
+        /// <summary>Next whole 5 degree mark above or below the present command, as an axis value.</summary>
+        float Notch(int step)
+        {
+            float now=Mathf.Lerp(Rig.SweepMin,Rig.SweepMax,aircraft.GetInputs().customAxis1);
+            float mark=step>0?Mathf.Floor(now/5+.02f)*5+5:Mathf.Ceil(now/5-.02f)*5-5;
+            return Mathf.InverseLerp(Rig.SweepMin,Rig.SweepMax,mark);
+        }
+        void Manual(float axis)
+        {
+            if(SweepMode(sweep)!=SwingWingController.SwingWingMode.Manual)Say("Wing sweep set to Manual");
+            SweepMode(sweep)=SwingWingController.SwingWingMode.Manual;
+            SweepToggled(sweep)=Time.timeSinceLevelLoad;
+            aircraft.GetInputs().customAxis1=axis;
+        }
+        static void Say(string text)=>SceneSingleton<AircraftActionsReport>.i.ReportText(text,4f);
+
+        // ---- readings ----
+        void Sample(Page page,float now)
+        {
+            var r=readings;
+            r.imperial=PlayerSettings.unitSystem==PlayerSettings.UnitSystem.Imperial;
+            r.dimmer=brightness;r.mapRange=range;
+            r.ignitionArmed=ignitionUntil>0?ignitionUntil-now:0;
+            if(now>=nextClock)
+            {
+                nextClock=now+1;
+                int m=(int)(NetworkSceneSingleton<LevelInfo>.i.timeOfDay*60)%1440;
+                if(m!=minute){minute=m;r.clock=(m/60).ToString("00")+":"+(m%60).ToString("00");}
+            }
+            SampleFlight(r);
+            SampleEngines(r);
+            SampleControls(r);
+            if(now>=nextFuel){nextFuel=now+.5f;SampleFuel(r);}
+            if(now>=nextStores){nextStores=now+.3f;SampleStores(r);}
+            SampleTargets(r);
+            if(now>=nextMap && (page==Page.Map || r.markCount==0)){nextMap=now+.4f;SampleMap(r,now);}
+            Steer(r);
+            if(now>=nextHealth){nextHealth=now+.4f;SampleHealth(r);}
+            Alert(r);
+        }
+
+        void SampleFlight(Readings r)
+        {
+            var frame=aircraft.cockpit.transform;
+            float sx=frame.right.y,sy=frame.up.y,h=Mathf.Sqrt(sx*sx+sy*sy);
+            r.sine=h>.0001f?sx/h:0;r.cosine=h>.0001f?sy/h:1;
+            r.pitch=Mathf.Asin(Mathf.Clamp(frame.forward.y,-1,1))*Mathf.Rad2Deg;
+            r.heading=frame.eulerAngles.y;
+            var v=aircraft.rb?aircraft.rb.velocity:Vector3.zero;
+            r.msl=aircraft.transform.GlobalPosition().y;
+            r.agl=Mathf.Max(0,aircraft.radarAlt);
+            r.speed=aircraft.speed;r.mach=aircraft.speed/LevelInfo.GetSpeedOfSound(r.msl);
+            r.climb=v.y;r.ground=Mathf.Sqrt(v.x*v.x+v.z*v.z);
+            r.moving=v.sqrMagnitude>225;
+            r.track=r.moving && r.ground>1?Mathf.Repeat(Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg,360):r.heading;
+            r.drift=Mathf.DeltaAngle(r.heading,r.track);
+            r.path=r.moving?Mathf.Asin(Mathf.Clamp(v.y/v.magnitude,-1,1))*Mathf.Rad2Deg:0;
+            var local=frame.InverseTransformDirection(v);
+            r.alpha=r.moving?Mathf.Atan2(-local.y,local.z)*Mathf.Rad2Deg:0;
+            r.stall=r.moving && r.agl>5 && r.alpha>AlphaCaution;
+            r.g=Vector3.Dot(aircraft.accel+Vector3.up,frame.up);
+            r.loadLimit=limits.LoadLimit;r.machLimit=limits.MachLimit;
+        }
+
+        // After an air spawn the engines get their first fuel about a second late. That is no engine failure.
+        const float StartGrace=4;
+        readonly bool[] ran=new bool[4];
+        float engineStart=-1;
+        void SampleEngines(Readings r)
+        {
+            r.flow=0;
+            if(engineStart<0)engineStart=Time.timeSinceLevelLoad;
+            for(int i=0;i<4;i++)
+            {
+                ref var e=ref r.engines[i];
+                var jet=jets[i];var part=owners[i];
+                float old=e.egt;
+                if(!jet || !part || part.IsDetached()){e=new Readings.Engine{gone=true};continue;}
+                float full=jet.GetMaxThrust(),total=Mathf.Max(0,jet.GetThrust());
+                float wet=0,flow=0,most=0;
+                bool running=aircraft.Ignition && jet.GetSpoolPercentage()>.001f;
+                foreach(var n in Outlets(jet))if(n){flow+=n.GetFuelConsumption();most+=n.GetMaxThrust();}
+                float dry=Mathf.Min(total,jet.GetThrustRatio()*Mathf.Max(0,full-most));
+                wet=total-dry;
+                if(running)flow+=Mathf.Lerp(FlowMin(jet),FlowMax(jet),jet.GetSpoolPercentage());else flow=0;
+                ran[i]|=running;
+                e.gone=false;e.fire=jet.engineFire;e.damaged=part.hitPoints<WeakPart;
+                e.off=!running && (ran[i] || !aircraft.Ignition || Time.timeSinceLevelLoad>engineStart+StartGrace);
+                e.rpm=jet.GetRPMRatio();e.dry=dry*.001f;e.wet=wet*.001f;e.total=full>0?total/full:0;e.flow=flow;
+                float burn=most>0?Mathf.Clamp01(wet/most):0,spool=jet.GetSpoolPercentage();
+                // The game has no gas temperature. Estimate from spool, reheat, fire and wear, and the page says so.
+                float heat=running?410+500*spool+90*burn+(e.fire?260:0)+(100-Mathf.Clamp(part.hitPoints,0,100))*1.2f:15;
+                e.egt=old<=0?heat:Mathf.MoveTowards(old,heat,Mathf.Max(8,Mathf.Abs(heat-old)*.12f));
+                e.nozzle=petals[i]?petals[i].aperture:0;
+                r.flow+=flow;
+            }
+        }
+
+        void SampleControls(Readings r)
+        {
+            r.wingLost=!leftWing || leftWing.IsDetached() || !rightWing || rightWing.IsDetached();
+            r.wing=guard.Angle;r.wingCommand=guard.Commanded;r.wingHeld=guard.Held;
+            r.wingAuto=SweepMode(sweep)==SwingWingController.SwingWingMode.Auto;
+            r.machFrom=MachFrom(sweep);r.machFull=MachFull(sweep);
+            r.slats=Out(slats);r.flaps=Out(flaps);
+            var g=aircraft.gearState;
+            r.gear=g==LandingGear.GearState.LockedExtended?"DOWN":g==LandingGear.GearState.LockedRetracted?"UP":g==LandingGear.GearState.Uninitialized?"---":"MOVE";
+            r.navLights=lamps && LampsOn(lamps);
+            r.radarFitted=aircraft.radar;r.radar=aircraft.radar && aircraft.radar.activated;
+            r.assist=aircraft.flightAssist;r.ignition=aircraft.Ignition;
+            var counter=aircraft.countermeasureManager.GetActiveCountermeasure();
+            r.counter=counter?counter.displayName:"NONE";r.counterLeft=counter?counter.ammo:0;
+            var warning=aircraft.GetMissileWarningSystem();
+            r.missiles=0;
+            if(warning)foreach(var m in warning.knownMissiles)if(m && !m.disabled)r.missiles++;
+        }
+        static float Out(HighLiftDevice[] set)
+        {
+            float most=0;
+            foreach(var d in set)if(d)most=Mathf.Max(most,Extended(d));
+            return Mathf.Clamp01(most);
+        }
+
+        void SampleFuel(Readings r)
+        {
+            r.fuelKg=r.fuelMax=0;r.leak=false;r.tankCount=tanks.Length;
+            for(int i=0;i<tanks.Length;i++)
+            {
+                var t=tanks[i];
+                bool gone=!t || !tankParts[i] || tankParts[i].IsDetached();
+                r.tanks[i]=new Readings.Tank{name=gone?r.tanks[i].name:tankParts[i].name,gone=gone,level=gone?0:t.fuelMass,capacity=gone?1:t.GetCapacity()};
+                if(gone)continue;
+                r.fuelKg+=t.fuelMass;r.fuelMax+=t.GetCapacity();
+                r.leak|=Leaking(t)||Burning(t);
+            }
+            r.fuel=r.fuelMax>0?r.fuelKg/r.fuelMax:0;
+            r.endurance=r.flow>.05f?r.fuelKg/r.flow/60:0;
+            r.mass=aircraft.GetMass();
+            float station=guard.Station();
+            r.cgMac=(station-MacNose)/MacLength*100;
+            // Forward limit around the target of the pumps, which lead a wing that comes forward. The aft limit belongs to the
+            // angle the wing really has: fuel still on its way forward is no fault.
+            r.cgFore=(guard.CentreTarget-MacNose)/MacLength*100-CgAhead;
+            r.cgAft=(SweepGuard.Curve(guard.Angle)-MacNose)/MacLength*100+CgBehind;
+        }
+
+        void SampleStores(Readings r)
+        {
+            var arms=aircraft.weaponManager;
+            var current=arms.currentWeaponStation;
+            r.stationCount=0;
+            foreach(var s in aircraft.weaponStations)
+            {
+                if(r.stationCount==r.stations.Length)break;
+                var info=s.WeaponInfo;
+                r.stations[r.stationCount++]=new Readings.Station{name=info?string.IsNullOrEmpty(info.shortName)?info.weaponName:info.shortName:"---",
+                    left=s.Ammo,full=s.FullAmmo,active=s==current,range=info?info.targetRequirements.maxRange:0};
+            }
+            var sets=arms.hardpointSets;
+            r.rackCount=Mathf.Min(sets.Length,r.racks.Length);
+            for(int i=0;i<r.rackCount;i++)
+            {
+                var k=new Readings.Rack{name=sets[i].name};
+                foreach(var p in sets[i].hardpoints)
+                {
+                    bool gone=!p.part || p.part.IsDetached();
+                    k.gone|=gone;k.portGone|=gone;
+                }
+                r.racks[i]=k;
+            }
+            foreach(var s in aircraft.weaponStations)
+                foreach(var w in s.Weapons)
+                {
+                    int i=w?Set(sets,Pylon(w)):-1;
+                    if(i<0 || i>=r.rackCount)continue;
+                    ref var k=ref r.racks[i];
+                    int left=w.GetAmmoLoaded(),full=w.GetFullAmmo();
+                    k.left+=left;k.full+=full;
+                    if(transform.InverseTransformPoint(w.transform.position).x<0){k.port+=left;k.portFull+=full;}
+                    if(k.store==null && w.info)k.store=string.IsNullOrEmpty(w.info.shortName)?w.info.weaponName:w.info.shortName;
+                    k.active|=s==current;
+                }
+            for(int i=0;i<3;i++)
+            {
+                if(!bays[i] || !bayOwners[i] || bayOwners[i].IsDetached()){r.doors[i]=-1;continue;}
+                var q=bays[i].localRotation;
+                r.doors[i]=Mathf.Clamp01(Mathf.Abs(Mathf.DeltaAngle(0,2*Mathf.Atan2(q.x,q.w)*Mathf.Rad2Deg))/Mathf.Abs(RigFrames.Row("B1B_BayA_R").full));
+            }
+        }
+
+        static int Set(HardpointSet[] sets,Hardpoint p)
+        {
+            if(p!=null)
+                for(int i=0;i<sets.Length;i++)if(sets[i].hardpoints.Contains(p))return i;
+            return -1;
+        }
+
+        void SampleTargets(Readings r)
+        {
+            var hq=aircraft.NetworkHQ;
+            var list=aircraft.weaponManager.GetTargetList();
+            var own=aircraft.transform.GlobalPosition();
+            r.targetCount=0;r.targetTotal=list.Count;
+            foreach(var unit in list)
+            {
+                if(r.targetCount==r.targets.Length)break;
+                if(!unit || !hq || !hq.TryGetKnownPosition(unit,out var spot))continue;
+                var d=spot-own;
+                r.targets[r.targetCount++]=new Readings.Target{name=unit.definition.unitName,hostile=unit.NetworkHQ!=hq,
+                    bearing=Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360),range=Mathf.Sqrt(d.x*d.x+d.z*d.z),height=spot.y,speed=unit.speed};
+            }
+        }
+
+        void SampleMap(Readings r,float now)
+        {
+            r.markCount=r.friends=r.hostiles=0;
+            var hq=aircraft.NetworkHQ;
+            if(!hq)return;
+            var own=aircraft.transform.GlobalPosition();
+            if(now>=nextBases)
+            {
+                nextBases=now+10;
+                home.Clear();fields.Clear();
+                foreach(var b in hq.GetAirbases())if(b && b.center)home.Add(b);
+                foreach(var b in FactionRegistry.airbaseLookup.Values)if(b && b.center && !home.Contains(b))fields.Add(b);
+                MissionPosition.GetAllPositionsResults(hq,own,false,goals);
+            }
+            foreach(var b in home)Base(r,b,own,Readings.Kind.Base);
+            foreach(var b in fields)Base(r,b,own,Readings.Kind.Field);
+            for(int i=0;i<goals.Count && i<16;i++)
+            {
+                var d=goals[i].Position-own;
+                Mark(r,new Readings.Mark{x=d.x,z=d.z,kind=Readings.Kind.Waypoint});
+            }
+            var targets=aircraft.weaponManager.GetTargetList();
+            foreach(var pair in hq.trackingDatabase)
+            {
+                var track=pair.Value;
+                if(!track.TryGetUnit(out var unit) || !unit || unit.disabled || unit.NetworkHQ==hq || !Kind(unit,out var kind))continue;
+                r.hostiles++;
+                var d=track.GetPosition()-own;
+                bool ground=kind!=Readings.Kind.Air && kind!=Readings.Kind.Missile;
+                Mark(r,new Readings.Mark{x=d.x,z=d.z,kind=kind,heading=unit.transform.eulerAngles.y,stale=!track.Observed(),selected=targets.Contains(unit),
+                    weapon=ground?Reach(unit):0,radar=ground && unit.radar && unit.radar.activated?unit.radar.GetRadarRange():0});
+            }
+            foreach(var unit in UnitRegistry.allUnits)
+            {
+                if(!unit || unit.disabled || unit==aircraft || unit.NetworkHQ!=hq || !Kind(unit,out var kind))continue;
+                r.friends++;
+                if(kind==Readings.Kind.Missile)continue;
+                var d=unit.transform.GlobalPosition()-own;
+                Mark(r,new Readings.Mark{x=d.x,z=d.z,kind=Readings.Kind.Friend,heading=unit.transform.eulerAngles.y});
+            }
+        }
+        static void Mark(Readings r,in Readings.Mark m){if(r.markCount<r.marks.Length)r.marks[r.markCount++]=m;}
+        static void Base(Readings r,Airbase b,GlobalPosition own,Readings.Kind kind)
+        {
+            if(!b)return;
+            var d=b.center.GlobalPosition()-own;
+            float heading=0;
+            if(b.runways!=null && b.runways.Length>0 && b.runways[0].Start && b.runways[0].End)
+            {
+                var line=b.runways[0].End.position-b.runways[0].Start.position;
+                heading=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
+            }
+            Mark(r,new Readings.Mark{x=d.x,z=d.z,kind=kind,heading=heading,name=b.SavedAirbase?.DisplayName});
+        }
+        static bool Kind(Unit unit,out Readings.Kind kind)
+        {
+            kind=unit is Aircraft?Readings.Kind.Air:unit is Missile?Readings.Kind.Missile:unit is Ship?Readings.Kind.Ship:Readings.Kind.Ground;
+            return kind!=Readings.Kind.Ground || unit is GroundVehicle;
+        }
+        /// <summary>Longest anti-air weapon of this type of unit, metres. Counted once per type.</summary>
+        float Reach(Unit unit)
+        {
+            if(reach.TryGetValue(unit.definition,out float far))return far;
+            foreach(var s in unit.weaponStations)
+                if(s.WeaponInfo && s.WeaponInfo.effectiveness.antiAir>.2f)far=Mathf.Max(far,s.WeaponInfo.targetRequirements.maxRange);
+            if(unit.weaponStations.Count>0)reach.Add(unit.definition,far);
+            return far;
+        }
+
+        // Steering: selected target, else the runway ahead with the gear down, else the nearest own airbase.
+        void Steer(Readings r)
+        {
+            r.steer=0;r.cue=r.climbCue=false;r.steerName=null;
+            var own=aircraft.transform.GlobalPosition();
+            float bank=Mathf.Atan2(-r.sine,r.cosine)*Mathf.Rad2Deg,turn;
+            if(r.targetCount>0)
+            {
+                r.steer=1;r.steerName=r.targets[0].name;r.bearing=r.targets[0].bearing;r.range=r.targets[0].range;
+                turn=Mathf.DeltaAngle(r.track,r.bearing);
+            }
+            else if(r.gear!="UP" && Runway(r,own))turn=Mathf.DeltaAngle(r.track,r.course)+Mathf.Clamp(r.localizer*6,-35,35);
+            else
+            {
+                Airbase nearest=null;float best=float.MaxValue;
+                foreach(var b in home)
+                {
+                    if(!b)continue;
+                    var d=b.center.GlobalPosition()-own;
+                    float far=d.x*d.x+d.z*d.z;
+                    if(far<best){best=far;nearest=b;r.bearing=Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360);}
+                }
+                if(!nearest)return;
+                r.steer=3;r.steerName=nearest.SavedAirbase?.DisplayName;r.range=Mathf.Sqrt(best);
+                turn=Mathf.DeltaAngle(r.track,r.bearing);
+            }
+            if(!r.moving || r.agl<30)return;
+            r.cue=true;r.bankCue=Mathf.Clamp(turn*1.5f,-30,30)-bank;
+            if(r.steer!=2)return;
+            r.climbCue=true;r.pitchCue=Mathf.Clamp(-3+r.glide*2.5f,-6,1)-r.path;
+        }
+        bool Runway(Readings r,GlobalPosition own)
+        {
+            float best=float.MaxValue;
+            foreach(var b in home)
+            {
+                if(!b || b.runways==null)continue;
+                foreach(var w in b.runways)
+                {
+                    if(!w.Landing || !w.Start || !w.End || w.Length<900)continue;
+                    for(int way=0;way<(w.Reversable?2:1);way++)
+                    {
+                        var from=(way==0?w.Start:w.End).GlobalPosition();
+                        var line=(way==0?w.End.position-w.Start.position:w.Start.position-w.End.position)/w.Length;
+                        var d=own-from;
+                        float before=300-(d.x*line.x+d.z*line.z),side=d.x*line.z-d.z*line.x;   // touchdown point 300 m in, side + = right of the line
+                        if(before<150 || before>25000)continue;
+                        float off=Mathf.Atan2(side,before+w.Length)*Mathf.Rad2Deg,course=Mathf.Repeat(Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg,360);
+                        float score=Mathf.Abs(off)*2+Mathf.Abs(Mathf.DeltaAngle(r.track,course))*.5f+before*.0005f;
+                        if(Mathf.Abs(off)>35 || score>=best)continue;
+                        best=score;
+                        r.steer=2;r.steerName=b.SavedAirbase?.DisplayName;r.course=course;r.localizer=-off;
+                        r.glide=3-Mathf.Atan2(own.y-from.y,before)*Mathf.Rad2Deg;
+                        r.range=Mathf.Sqrt(before*before+side*side);
+                        r.bearing=Mathf.Repeat(course-Mathf.Atan2(side,before)*Mathf.Rad2Deg,360);
+                    }
+                }
+            }
+            return best<float.MaxValue;
+        }
+
+        static readonly string[] PieceNames={"NOSE","COCKPIT","FWD BODY","CTR BODY","AFT BODY","TAIL CONE","GLOVE","INNER WING","OUTER WING","WING TIP",
+            "INNER SLAT","OUTER SLAT","INNER FLAP","OUTER FLAP","INTAKE","INNER ENG","OUTER ENG","STABILATOR","GEAR BAY","FIN","RUDDER"};
+        void SampleHealth(Readings r)
+        {
+            int n=Readings.Pieces,key=17;
+            r.lost=r.damaged=0;
+            for(int i=0;i<2*n;i++)
+            {
+                var part=pieces[i];
+                float hp=!part || part.IsDetached()?-1:Mathf.Clamp(part.hitPoints,0,100);
+                r.health[i]=hp;
+                if(i>=n && pieces[i-n]==part)continue;              // single piece on the centre line
+                if(hp<0)r.lost++;else if(hp<WeakPart)r.damaged++;
+                key=key*31+Mathf.CeilToInt(hp);
+            }
+            for(int i=0;i<4;i++)key=key*31+(r.engines[i].gone?3:r.engines[i].fire?2:r.engines[i].off?1:0);
+            r.cold=!aircraft.Ignition && !r.moving;                 // engines switched off on the ground are no fault
+            key=key*31+(r.leak?1:0)+(r.cold?2:0);
+            if(key==healthKey)return;                               // no string work while nothing changes
+            healthKey=key;r.faultCount=r.faultMore=0;
+            for(int i=0;i<4;i++)
+            {
+                var e=r.engines[i];
+                if(e.gone || e.fire || e.off && !r.cold)Fault(r,"ENG "+(i+1)+(e.gone?" LOST":e.fire?" FIRE":" OFF"),e.gone || e.fire?2:1);
+            }
+            if(r.leak)Fault(r,"FUEL LEAK",2);
+            for(int pass=0;pass<2;pass++)
+                for(int i=0;i<2*n;i++)
+                {
+                    int k=i%n;float hp=r.health[i];
+                    bool single=pieces[k]==pieces[k+n];
+                    if(i>=n && single || (pass==0?hp>=0:hp<0 || hp>=WeakPart))continue;
+                    string name=(single?"":i<n?"L ":"R ")+PieceNames[k];
+                    Fault(r,pass==0?name+" LOST":name+" "+Mathf.CeilToInt(hp)+" %",pass==0?2:1);
+                }
+            if(r.faultMore>0)r.faults[r.faults.Length-1]="+ "+(r.faultMore+1)+" MORE";
+        }
+        static void Fault(Readings r,string text,int level)
+        {
+            int last=r.faults.Length-1;
+            if(r.faultCount>last){r.faultMore++;r.faultLevel[last]=Mathf.Max(r.faultLevel[last],level);return;}
+            r.faults[r.faultCount]=text;r.faultLevel[r.faultCount++]=level;
+        }
+
+        float fastSince=-1;
+        /// <summary>Over the placard Mach number for a second. The limit follows the wing, so a short crossing is no fault.</summary>
+        bool TooFast(Readings r)
+        {
+            if(!r.moving || r.mach<=r.machLimit+MachMargin){fastSince=-1;return false;}
+            if(fastSince<0)fastSince=Time.timeSinceLevelLoad;
+            return Time.timeSinceLevelLoad-fastSince>=MachDelay;
+        }
+        void Alert(Readings r)
+        {
+            bool fast=TooFast(r);
+            string text=null;int level=2;
+            bool fire=false,lost=false,off=false;
+            for(int i=0;i<4;i++){fire|=r.engines[i].fire;lost|=r.engines[i].gone;off|=r.engines[i].off;}
+            bool air=r.agl>5 && r.moving;
+            if(r.missiles>0)text="MISSILE INBOUND";
+            else if(fire)text="ENGINE FIRE";
+            else if(air && r.agl<150 && r.climb<0 && r.speed<115 && r.gear=="UP")text="GEAR UP";
+            else if(r.stall)text="ALPHA";
+            else if(r.wingLost)text="WING LOST";
+            else if(r.leak)text="FUEL LEAK";
+            else if(r.fuel<.10f)text="FUEL LOW";
+            else
+            {
+                level=1;
+                if(lost)text="ENGINE LOST";
+                else if(air && off)text="ENGINE OUT";
+                else if(r.lost+r.damaged>0)text="DAMAGE";
+                else if(fast)text="MACH LIMIT";
+                else if(r.fuel<.20f)text="FUEL";
+                else if(air && (r.cgMac<r.cgFore-2 || r.cgMac>r.cgAft+2))text="CG LIMIT";
+            }
+            r.alert=text;r.alertLevel=text==null?0:level;
+            // Bits: warning, caution, fire, low altitude, load limit. Order of StandbyInstruments.
+            Lamps=(r.alertLevel==2?1:0)|(r.alertLevel==1?2:0)|(fire?4:0)|(air && r.agl<150 && r.gear=="UP"?8:0)|(r.moving && r.g>r.loadLimit*.95f?16:0);
+        }
+    }
+}

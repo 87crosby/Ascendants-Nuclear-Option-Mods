@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion>
+    <AssemblyName>Z11.Runtime</AssemblyName><Version>0.1.0</Version>
+    <GameRoot Condition="'$(GameRoot)' == ''">A:\SteamLibrary\steamapps\common\Nuclear Option</GameRoot>
+    <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+    <DebugType>none</DebugType><Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameRoot)\BepInEx\core\BepInEx.dll;$(GameRoot)\BepInEx\core\0Harmony.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\Mirage.dll;$(Managed)\UnityEngine.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\UnityEngine.PhysicsModule.dll;$(Managed)\UnityEngine.ParticleSystemModule.dll;$(Managed)\UnityEngine.AudioModule.dll;$(Managed)\UnityEngine.ImageConversionModule.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll;$(Managed)\UnityEngine.UIModule.dll;$(Managed)\UniTask.dll;$(Managed)\Newtonsoft.Json.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\Fonts\Panel.bin" LogicalName="Z11.PanelType" />
+    <EmbeddedResource Include="..\Fonts\Planform.bin" LogicalName="Z11.Planform" />
+  </ItemGroup>
+</Project>

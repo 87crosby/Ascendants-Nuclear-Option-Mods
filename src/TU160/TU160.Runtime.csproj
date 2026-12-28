@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TU160.Runtime</AssemblyName>
+    <RootNamespace>TU160Runtime</RootNamespace>
+    <Version>0.8.1</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <GameRoot Condition="'$(GameRoot)' == ''">A:\SteamLibrary\steamapps\common\Nuclear Option</GameRoot>
+    <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Joints035.cs" /><Compile Include="Fix035.cs" /><Compile Include="Fix035.g.cs" />
+    <Compile Include="TU160Runtime.cs" />
+    <Compile Include="TU160Instruments.cs" />
+    <Compile Include="TU160Screens.cs" />
+    <Compile Include="TU160ScreenPages.cs" />
+    <Compile Include="TU160ScreenAtlas.g.cs" />
+    <Compile Include="TU160Dispense.cs" />
+    <Compile Include="TU160HarrowSplit.cs" />
+    <Compile Include="TU160HarrowTargets.cs" />
+    <Compile Include="TU160HarrowReleaseRules.cs" />
+    <Compile Include="TU160HarrowRelease.cs" />
+    <Compile Include="TU160Longbow.cs" />
+    <Compile Include="TU160EngineFx.cs" />
+    <Compile Include="TU160FanSpin.cs" />
+    <Compile Include="TU160AiLanding.cs" />
+    <Compile Include="TU160SkinBind.cs" />
+    <Reference Include="BepInEx"><HintPath>$(GameRoot)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameRoot)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mirage"><HintPath>$(Managed)\Mirage.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(Managed)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(Managed)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(Managed)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

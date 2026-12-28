@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Su-34 runtime companion (BepInEx plugin "su34.runtime"). Original code against the native Nuclear Option API.
+    SU34.Runtime 0.1.0 (P0 + P1; no prop / taildragger / supercharger class). Every *.cs file in this folder compiles in (EnableDefaultCompileItems); modules can be added as
+    sibling files without touching this project. Build ONLY through the guarded
+    tools\rebuild.py (names gate, logic tests, two deterministic builds, dll-check, receipt Build\Runtime\runtime-build.json); the bundle
+    path (pipeline.py, run-unity.ps1, SU34Bundle) refuses a dll without a matching receipt (R2b, review CB4).
+    Game references are compile-only (Private=false); nothing from the game is copied to the output.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SU34.Runtime</AssemblyName>
+    <RootNamespace>SU34Runtime</RootNamespace>
+    <Version>0.2.1</Version>
+    <AssemblyVersion>0.2.1.0</AssemblyVersion>
+    <FileVersion>0.2.1.0</FileVersion>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GameRoot Condition="'$(GameRoot)' == ''">A:\SteamLibrary\steamapps\common\Nuclear Option</GameRoot>
+    <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
+    <BepInExCore>$(GameRoot)\BepInEx\core</BepInExCore>
+    <!-- MSB3277: Mirage.dll was built against System.IO.Compression 4.2 while the netstandard2.1 reference pack ships 4.1.3.
+         Compile-only facade mismatch (no type of that assembly is used, nothing is copied); the game's own runtime binds it. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="obj\**" />
+    <Compile Remove="bin\**" />
+    <None Remove="obj\**" />
+    <None Remove="bin\**" />
+    <!-- r4 / r4b (lane L): tools\ holds offline checks (python) and the L27 interlock / L31 joint-load unit tests (own console projects): never compiled in -->
+    <Compile Remove="tools\**" />
+    <None Remove="tools\**" />
+  </ItemGroup>
+  <!--
+    R1 fix C1: a plain "dotnet build" (never the supported route; pipeline stage 'runtime' runs rebuild.py) bypasses tools\rebuild.py's names_gate. This target warns when
+    Design\design.json exists next to this source tree but SU34Names.cs is a contract FALLBACK or stamped with another design.json
+    (DesignSha256). -p:SU34StrictNames=true turns the warning into an error. Copies built elsewhere (rebuild.py src-a / src-b) have no
+    ..\..\Design and skip the check; rebuild.py gates them itself.
+  -->
+  <Target Name="SU34NamesStampCheck" BeforeTargets="CoreCompile" Condition="Exists('$(MSBuildProjectDirectory)\..\..\Design\design.json')">
+    <GetFileHash Files="$(MSBuildProjectDirectory)\..\..\Design\design.json" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_SU34DesignSha" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_SU34NamesText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\SU34Names.cs'))</_SU34NamesText>
+      <_SU34NamesFallback>$(_SU34NamesText.Contains('DesignFallback = true'))</_SU34NamesFallback>
+      <_SU34NamesStamped>$(_SU34NamesText.Contains('DesignSha256 = "$(_SU34DesignSha.ToLowerInvariant())"'))</_SU34NamesStamped>
+      <_SU34NamesMsg>SU34Names.cs is not generated from Design\design.json (fallback $(_SU34NamesFallback), stamped with this design.json $(_SU34NamesStamped)): run tools\make_names.py / tools\rebuild.py before shipping this DLL.</_SU34NamesMsg>
+    </PropertyGroup>
+    <Warning Condition="('$(_SU34NamesFallback)' == 'True' or '$(_SU34NamesStamped)' != 'True') and '$(SU34StrictNames)' != 'true'" Code="SU34N1" Text="$(_SU34NamesMsg)" />
+    <Error Condition="('$(_SU34NamesFallback)' == 'True' or '$(_SU34NamesStamped)' != 'True') and '$(SU34StrictNames)' == 'true'" Code="SU34N1" Text="$(_SU34NamesMsg)" />
+  </Target>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCore)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCore)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mirage"><HintPath>$(Managed)\Mirage.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UniTask"><HintPath>$(Managed)\UniTask.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(Managed)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.VehiclesModule"><HintPath>$(Managed)\UnityEngine.VehiclesModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(Managed)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(Managed)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(Managed)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

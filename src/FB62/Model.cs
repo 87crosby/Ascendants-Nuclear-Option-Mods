@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FB62
+{
+    internal sealed class Model
+    {
+        readonly Airframe frame;
+        readonly Aircraft aircraft;
+        readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+        readonly Dictionary<string, Material[]> finishes = new Dictionary<string, Material[]>();
+        readonly Dictionary<Transform, List<Renderer>[]> lods = new Dictionary<Transform, List<Renderer>[]>();
+
+        internal Model(Airframe frame, Aircraft aircraft) { this.frame = frame; this.aircraft = aircraft; }
+
+        static string Text(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadUInt16()));
+        static Vector3 Vector(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+
+        static BinaryReader Open(string file, string signature)
+        {
+            var r = new BinaryReader(File.OpenRead(Path.Combine(Plugin.DirectoryPath, file)));
+            if (Encoding.ASCII.GetString(r.ReadBytes(4)) != signature || r.ReadInt32() != 1)
+            {
+                r.Dispose();
+                throw new InvalidDataException(file);
+            }
+            return r;
+        }
+
+        MeshRenderer left,right,video;
+        Material lettering;
+        Color32[] glow;
+        internal Material Glass => materials["Amber"];
+
+        internal void Attach()
+        {
+            bool hasFar = File.Exists(Path.Combine(Plugin.DirectoryPath, "FB62_LOD2.game"));
+            var files = hasFar ? new[] { "FB62.game", "FB62_LOD1.game", "FB62_LOD2.game" } : new[] { "FB62.game", "FB62_LOD1.game" };
+            for (int lod = 0; lod < files.Length; lod++)
+            {
+                using var r = Open(files[lod], "F62G");
+                int count = r.ReadInt32();
+                for (int i = 0; i < count; i++) ReadMesh(r, lod);
+                if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Trailing art data");
+            }
+            foreach (var pair in lods)
+            {
+                var anchor = pair.Key;
+                var rend = pair.Value;
+                // A separate group follows each rigid, hinged, spinning, or detachable owner.
+                // Use aircraft-scale screen height so all small parts switch at comparable distances.
+                var node = new GameObject("FB62_LOD");
+                node.transform.SetParent(anchor, false);
+                var lod = node.AddComponent<LODGroup>();
+                var levels = new List<LOD> { new LOD(.14f, rend[0].ToArray()), new LOD(hasFar ? .04f : .0008f, rend[1].ToArray()) };
+                if (hasFar) levels.Add(new LOD(.0008f, rend[2].ToArray()));
+                lod.SetLODs(levels.ToArray());
+                lod.localReferencePoint = Vector3.zero;
+                lod.size = 23.0f;
+
+            }
+            if(!left || !right || !video)throw new InvalidDataException("Caracal instrument surfaces missing");
+            Displays.Install(aircraft,left,right);
+            aircraft.GetComponent<Displays>().lettering = lettering;
+            VideoDisplay.Install(aircraft,video);
+            var sync=aircraft.gameObject.AddComponent<Weathering>();
+            sync.paint=finishes["Paint"]; sync.hardware=finishes["Palette"]; sync.glass=finishes["Glass"];
+            sync.renderers=lods.Values.SelectMany(levels=>levels).SelectMany(list=>list).OfType<MeshRenderer>().ToArray();
+            sync.regions=sync.renderers.Select(r=>r.GetComponentInParent<UnitPart>(true)).ToArray();
+        }
+
+        void ReadMesh(BinaryReader r, int level)
+        {
+            var owner = Text(r); var motion = Text(r); var material = Text(r);
+            var color = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            float metallic = r.ReadSingle(), smooth = r.ReadSingle();
+            var anchor = frame.Owner(owner, motion);
+            var wheelOffset=Vector3.zero;
+            // Let each MeshFilter keep the local coordinates of its moving native parent.
+            int nv = r.ReadInt32(), ni = r.ReadInt32();
+            var verts = new Vector3[nv]; var normals = new Vector3[nv]; var uv = new Vector2[nv];
+            for (int i = 0; i < nv; i++)
+            {
+                verts[i] = anchor.InverseTransformPoint(frame.World(Vector(r) + wheelOffset));
+                normals[i] = anchor.InverseTransformDirection(aircraft.transform.TransformDirection(Vector(r))).normalized;
+                uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+            }
+            var indices = new int[ni];
+            for (int i = 0; i < ni; i++) indices[i] = r.ReadInt32();
+            var look = Material(material, color, metallic, smooth);
+            int[] letters = null;
+            if (level == 0 && owner == "cockpit" && material == "Palette" && motion.IndexOf("Seat", StringComparison.Ordinal) < 0)
+                indices = Letters.Split(glow, verts, uv, indices, out letters);
+            string name = owner + "_" + motion + "_" + material + "_" + level;
+            var mesh = new Mesh { name = name, indexFormat = nv > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.vertices = verts; mesh.normals = normals; mesh.uv = uv; mesh.triangles = indices;
+            mesh.RecalculateBounds();
+            mesh.UploadMeshData(true);
+            var go = new GameObject(name);
+            go.layer = aircraft.gameObject.layer;
+            go.transform.SetParent(anchor, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = look;
+            if (color.a < .99f) renderer.shadowCastingMode = ShadowCastingMode.Off;
+            if (!lods.TryGetValue(anchor, out var lists)) lods[anchor] = lists = new[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
+            lists[level].Add(renderer);
+            if (letters != null && letters.Length > 0)
+                lists[level].Add(Letters.Attach(go, lettering, verts, normals, uv, letters));
+            if(level==0 && material=="ScreenL")left=renderer;
+            if(level==0 && material=="ScreenR")right=renderer;
+            if(level==0 && material=="ScreenV")video=renderer;
+        }
+
+        Texture2D Texture(string file, bool linear, bool keepReadable = false)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, linear)
+            { name = file, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            if (!texture.LoadImage(File.ReadAllBytes(Path.Combine(Plugin.DirectoryPath, file)), !keepReadable))
+                throw new InvalidDataException(file);
+            return texture;
+        }
+
+        Material Material(string name, Color color, float metal, float smooth)
+        {
+            if (materials.TryGetValue(name, out var existing)) return existing;
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (!shader) throw new InvalidDataException("No supported lit shader available");
+            var mat = new Material(shader) { name = name };
+            if(name.StartsWith("Screen", StringComparison.Ordinal)) { color=new Color(.008f,.023f,.028f,1f); smooth=.18f; }
+            var tint = color.gamma;
+            mat.color = tint;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Metallic", metal);
+            mat.SetFloat("_Smoothness", smooth);
+            mat.SetFloat("_Glossiness", smooth);
+            if (name == "Paint")
+            {
+                var paint = new Texture2D(2, 2, TextureFormat.RGBA32, true, false) { name = "FB62_paint", filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+                if (!paint.LoadImage(File.ReadAllBytes(Path.Combine(Plugin.DirectoryPath, "FB62_paint.png")), false))
+                    throw new InvalidDataException("FB62_paint.png");
+                paint.wrapMode = TextureWrapMode.Clamp;
+                mat.mainTexture = paint;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", paint);
+            }
+            if (name == "Palette")
+            {
+                mat.mainTexture = Texture("FB62_colors.png", false, true);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mat.mainTexture);
+                var surface=Texture("FB62_surface.png", true, true);
+                mat.SetTexture("_MetallicGlossMap", surface);
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP"); mat.EnableKeyword("_METALLICGLOSSMAP");
+                // The finish texture's blue channel marks the legends, which light here.
+                glow = surface.GetPixels32();
+                lettering = Letters.Ink(shader, (Texture2D)mat.mainTexture, surface, glow);
+            }
+            if (color.a < .99f)
+            {
+                mat.SetFloat("_Surface", 1); mat.SetFloat("_Mode", 3);
+                mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_ZWrite", 0); mat.SetInt("_Cull", (int)CullMode.Back); // each pane has an inward and an outward face
+                mat.SetOverrideTag("RenderType", "Transparent"); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.EnableKeyword("_ALPHABLEND_ON"); mat.renderQueue = (int)RenderQueue.Transparent;
+                mat.SetShaderPassEnabled("ShadowCaster", false);
+            }
+            if (name == "Amber")
+            {
+                var cracked = DamageFinishes.BuildCrackedGlass(mat);
+                finishes["Glass"] = new[] { mat, cracked[0], cracked[1] };
+            }
+            if (name == "Paint" || name == "Palette")
+            {
+                var variants = DamageFinishes.Build(mat, name == "Paint");
+                finishes.Add(name, new[] { mat, variants[0], variants[1], variants[2] });
+            }
+            materials.Add(name, mat);
+            return mat;
+        }
+
+        internal void BindColliders()
+        {
+            using var r = Open("FB62.hulls", "F62H");
+            var owned = new HashSet<Collider>();
+            int count = r.ReadInt32();
+            for (int k = 0; k < count; k++)
+            {
+                string shape = Text(r);
+                int suffix = shape.IndexOf('.');
+                string owner = suffix < 0 ? shape : shape.Substring(0, suffix);
+                var anchor = frame.ColliderOwner(owner);
+                int n = r.ReadInt32(), ni = r.ReadInt32();
+                var points = new Vector3[n]; var tris = new int[ni];
+                var statusVertices = new Vector2[n];
+                for (int j = 0; j < n; j++)
+                {
+                    var position = Vector(r);
+                    statusVertices[j] = new Vector2(position.x, position.z);
+                    points[j] = anchor.InverseTransformPoint(frame.World(position));
+                }
+                for (int j = 0; j < ni; j++) tris[j] = r.ReadInt32();
+                frame.panel.Add(anchor.name, statusVertices, tris);
+                var mesh = new Mesh { name = "FB62_Collision_" + shape };
+                mesh.vertices = points; mesh.triangles = tris; mesh.RecalculateBounds();
+                var collider = anchor.GetComponents<MeshCollider>().FirstOrDefault(c => !c.isTrigger && !owned.Contains(c)) ??
+                    anchor.gameObject.AddComponent<MeshCollider>();
+                collider.sharedMesh = null;
+                collider.convex = true; collider.sharedMesh = mesh;
+                owned.Add(collider);
+            }
+            // Native contact hulls are replaced on their original unit parts.
+            // Functional sensor triggers and landing-gear contacts stay with their native components.
+            foreach (var part in aircraft.GetComponentsInChildren<UnitPart>(true))
+                foreach (var collider in part.GetComponents<Collider>())
+                    if (!owned.Contains(collider) && !collider.isTrigger) collider.enabled = false;
+            var contacts = aircraft.gameObject.AddComponent<HullContacts>();
+            contacts.shapes = aircraft.GetComponentsInChildren<Collider>(true)
+                .Where(c => !c.isTrigger && (c.enabled || c.GetComponent<LandingGear>())).ToArray();
+            contacts.owners = contacts.shapes.Select(c => c.GetComponentInParent<UnitPart>(true)).ToArray();
+        }
+    }
+}
+

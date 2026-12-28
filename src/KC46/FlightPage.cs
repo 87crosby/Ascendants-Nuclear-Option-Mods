@@ -1,0 +1,305 @@
+using System;
+using UnityEngine;
+
+namespace KC46
+{
+    internal sealed partial class InstrumentPanel
+    {
+        const int AX=352,AY=668,SkyLow=430;              // attitude centre and lower edge of the sky of the PFD
+        // The attitude ball of the game's own displays: the only blue and brown on these pages.
+        static readonly Color32 Sky=Rgb(0,46,102),Ground=Rgb(94,44,4),SkyRim=Rgb(12,118,226),GroundRim=Rgb(226,112,16);
+        /// <summary>Knots on every flight page (user order), whatever unit the player set for the rest.</summary>
+        const float Knots=1.943844f;
+
+        /// <summary>Primary flight display: attitude ball with tapes above, compass rose with steering below.</summary>
+        internal void Flight(Readings r)
+        {
+            Attitude(r,AX,AY,152,8.2f,2);
+            Steering(r,SkyLow+10,AX,404);
+            SpeedTape(r);
+            HeightTape(r);
+            Box(0,SkyLow-3,Width,3,Edge);
+            Rose(r);
+            Head(r.stall?"PFD  ALPHA":"PFD",r);
+            Tabs(TallTabs,0,Touch.Pfd);
+        }
+
+        /// <summary>Second flight display in a side window: attitude, then the numbers.</summary>
+        void FlightStrip(Readings r)
+        {
+            Attitude(r,280,672,168,8.6f,2);
+            Steering(r,446,280,500);
+            const int w=264,L=12,Rr=284;
+            int air=Round(MathF.Max(0,r.speed*Knots)),mach=Round(r.mach*100);
+            Card_(L,350,w,"KT",Text);ValueFit(L+w-12,364,air,5,Speeding(r)?Fire:Green,w-70,1);
+            Card_(Rr,350,w,r.imperial?"FT":"M",Text);ValueFit(Rr+w-12,364,Round(MathF.Max(0,Height_(r,r.msl))),5,Green,w-60,1);
+            Card_(L,258,w,"MACH",Text);ValueFit(L+w-12,272,mach,5,Speeding(r)?Fire:Green,w-104,1,3,2);
+            Radio(r,Rr,258,w,5);
+            Card_(L,166,w,"HDG",Text);ValueFit(L+w-12,180,Round(r.heading)%360,5,Green,w-84,1,3,0,false,true);
+            Climb(r,Rr,166,w,5);
+            Card_(L,74,w,"GEAR",Text);Fit(L+w-12,88,r.gear,5,GearTone(r),w-104,1);
+            Flaps(r,Rr,74,w,5);
+            Head(r.stall?"PFD ALPHA":"PFD",r);
+            Tabs(WideTabs,3,Touch.Cam);
+        }
+
+        /// <summary>Standby horizon on the centre panel: attitude over the whole face, knots at the left, height at the right.</summary>
+        void Standby(Readings r)
+        {
+            Attitude(r,160,176,108,5.6f,1,false);
+            for(int side=0;side<2;side++)
+            {
+                int x=side==0?0:Width-116;
+                Box(x,0,116,58,Ink);Frame(x,0,116,58,3,Edge);
+            }
+            ValueFit(106,14,Round(MathF.Max(0,r.speed*Knots)),3,Green,96,1);
+            ValueFit(Width-10,14,Round(MathF.Max(0,Height_(r,r.msl))),3,Green,100,1);
+            Label(121,16,"KT",2,Text,-1);Label(Width-121,16,r.imperial?"FT":"M",2,Text,1);
+        }
+
+        static bool Speeding(Readings r)=>r.mach>r.machLimit+.02f;
+        static Color32 GearTone(Readings r)=>r.gear=="DOWN"||r.gear=="UP"?Green:White;
+
+        /// <summary>Attitude ball with ladder, bank scale, flight path marker and flight director. type = cut of the ladder numbers.</summary>
+        void Attitude(Readings r,int cx,int cy,float ball,float perDegree,int type,bool director=true)
+        {
+            var px=Pixels;
+            float sine=r.sine,cosine=r.cosine,lift=r.pitch*perDegree;
+            for(int y=Math.Max(0,cy-(int)ball);y<=Math.Min(Height-1,cy+(int)ball);y++)
+            {
+                float half=MathF.Sqrt(MathF.Max(0,ball*ball-(y-cy)*(y-cy)));
+                int x0=cx-(int)half,x1=cx+(int)half;
+                float up=lift+(y-cy)*cosine+(x0-cx)*sine;
+                for(int x=x0;x<=x1;x++,up+=sine)px[y*Width+x]=up>-1.3f && up<1.3f?White:up>=0?Sky:Ground;
+            }
+            // The rim changes colour where the horizon meets it.
+            float dip=-lift/ball,zenith=MathF.Atan2(sine,cosine)/Rad;
+            if(!(dip>-1 && dip<1))Arc(cx,cy,ball,0,360,2.6f,dip<=-1?SkyRim:GroundRim);
+            else
+            {
+                float half=MathF.Acos(dip)/Rad;
+                Arc(cx,cy,ball,zenith-half,zenith+half,2.6f,SkyRim);Arc(cx,cy,ball,zenith+half,zenith+360-half,2.6f,GroundRim);
+            }
+            // Pitch ladder: a rung every 5 degrees, numbers every 10, dashed below the horizon.
+            float s=ball/152;
+            for(int j=-18;j<=18;j++)
+            {
+                if(j==0)continue;
+                float rise=(j*5-r.pitch)*perDegree;
+                bool major=j%2==0;
+                if(!(MathF.Abs(rise)<(major?108:140)*s))continue;
+                float x=cx+sine*rise,y=cy+cosine*rise;
+                for(int side=-1;side<=1;side+=2)
+                {
+                    int edge=Round((major?66:40)*s);
+                    if(j>0)Stroke(x+side*22*cosine,y-side*22*sine,x+side*edge*cosine,y-side*edge*sine,2.8f,White);
+                    else for(int k=22;k<edge;k+=17)Stroke(x+side*k*cosine,y-side*k*sine,x+side*(k+11)*cosine,y-side*(k+11)*sine,2.8f,White);
+                    if(!major)continue;
+                    float u=x+side*edge*cosine,v=y-side*edge*sine;
+                    Stroke(u,v,u-Math.Sign(j)*sine*9,v-Math.Sign(j)*cosine*9,2.8f,White);
+                    int tx=Round(x+side*96*s*cosine),ty=Round(y-side*96*s*sine);
+                    if(Math.Abs(ty-cy)>34*s)Value(tx,ty-caps[type]/2,Math.Abs(j*5),type,White);
+                }
+            }
+            // Bank scale and pointer. The own mark at the top stands still, the white pointer turns with the horizon.
+            float R=ball*1.17f;
+            Arc(cx,cy,R,-60,60,2.4f,Edge);
+            for(int a=-60;a<=60;a+=10)
+            {
+                if(Math.Abs(a)==40||Math.Abs(a)==50)continue;
+                Radial(cx,cy,a,R,R+(a%30==0?18:11)*s,a%30==0?3.8f:2.6f,Green);
+            }
+            Radial(cx,cy,45,R,R+11*s,2.6f,Green);Radial(cx,cy,-45,R,R+11*s,2.6f,Green);
+            Arrow(cx,cy+R+2,180,13*s,20*s,Green);
+            float bank=MathF.Atan2(-sine,cosine)/Rad;
+            if(MathF.Abs(bank)<75)
+            {
+                float a=MathF.Sin(-bank*Rad),b=MathF.Cos(-bank*Rad);
+                Arrow(cx+a*(R-3),cy+b*(R-3),-bank,14*s,19*s,MathF.Abs(bank)>45?Amber:White);
+            }
+            // Flight path marker, clamped to the ball.
+            if(r.moving && director)
+            {
+                float dx=Clamp(r.drift*perDegree,-.8f*ball,.8f*ball),dy=Clamp((r.path-r.pitch)*perDegree,-.8f*ball,.8f*ball);
+                float x=cx+dx*cosine+dy*sine,y=cy-dx*sine+dy*cosine;
+                Arc(x,y,11*s,0,360,3.4f,Green);
+                Stroke(x-26*s,y,x-12*s,y,3.4f,Green);Stroke(x+12*s,y,x+26*s,y,3.4f,Green);Stroke(x,y+12*s,x,y+24*s,3.4f,Green);
+            }
+            // Flight director: green bars show the bank and pitch still to be added.
+            if(r.cue && director)
+            {
+                float roll=Clamp(r.bankCue*2.4f,-.7f*ball,.7f*ball),reach=.55f*ball;
+                Stroke(cx+roll,cy-reach-1,cx+roll,cy+reach+1,6,Ink);Stroke(cx+roll,cy-reach,cx+roll,cy+reach,3.6f,Green);
+                if(r.climbCue)
+                {
+                    float rise=Clamp(r.pitchCue*perDegree,-.75f*ball,.75f*ball);
+                    Stroke(cx-reach-1,cy+rise,cx+reach+1,cy+rise,6,Ink);Stroke(cx-reach,cy+rise,cx+reach,cy+rise,3.6f,Green);
+                }
+            }
+            // Own aircraft symbol.
+            for(int pass=0;pass<2;pass++)
+            {
+                float w=(pass==0?12:7)*s;
+                var c=pass==0?Ink:White;
+                for(int side=-1;side<=1;side+=2)
+                {
+                    Stroke(cx+side*104*s,cy,cx+side*52*s,cy,w,c);
+                    Stroke(cx+side*52*s,cy,cx+side*52*s,cy-15*s,w,c);
+                }
+                Box(cx-(int)w/2-1,cy-(int)w/2-1,(int)w+2,(int)w+2,c);
+            }
+        }
+
+        /// <summary>What the flight director leads to, one line below the ball.</summary>
+        void Steering(Readings r,int y,int cx,int w)
+        {
+            if(r.steer<=0)return;
+            string kind=r.steer==1?"TGT":r.steer==2?"APPR":"BASE";
+            int left=cx-w/2,used=Measure(kind.AsSpan(),2)+16;
+            Label(left,y,kind,2,White,-1);
+            Fit(left+used,y,r.steerName,2,Green,w-used);
+        }
+
+        /// <summary>One moving tape. inner = side towards the picture.</summary>
+        void Tape(int x,int w,bool right,float value,float step,float perStep,int labelEvery,int max,Color32 tone)
+        {
+            int inner=right?x:x+w,low=SkyLow+48,high=Height-HeadH;
+            Box(right?inner-1:inner,low,2,high-low,Rim);
+            float mark=value/step;
+            int span=(int)(250/perStep)+1;
+            for(int i=(int)mark-span;i<=(int)mark+span;i++)
+            {
+                if(i<0)continue;
+                int y=AY+Round((i-mark)*perStep);
+                if(y<low || y>high-6)continue;
+                bool major=i%labelEvery==0;
+                int t=major?18:10;
+                Box(right?inner:inner-t,y-1,t,major?4:2,major?Green:Edge);
+                if(major && y<high-18 && y>low+14 && Math.Abs(y-AY)>54)
+                    ValueFit(right?inner+22:inner-22,y-12,Round(i*step),2,Green,w-24,right?-1:1);
+            }
+            for(int pass=0;pass<2;pass++)
+            {
+                int h=pass==0?37:34;
+                var c=pass==0?Edge:Ink;
+                int e=pass==0?0:3;
+                Box(x+(right?e:0),AY-h,w-e,2*h+1,c);
+                Point(inner,AY-14+e);Point(inner,AY+14-e);Point(right?inner-13+e:inner+13-e,AY);Fill(c);
+            }
+            int n=Math.Min(max,Math.Max(0,Round(value)));
+            ValueFit(right?x+w-8:x+w-10,AY-(right?19:23),n,right?4:5,tone,w-14,1);
+        }
+
+        void SpeedTape(Readings r)
+        {
+            Tape(0,136,false,MathF.Max(0,r.speed*Knots),10,24,2,9999,Speeding(r)?Fire:Green);
+            Label(68,SkyLow+10,"KT",2,Text);
+        }
+
+        void HeightTape(Readings r)
+        {
+            Tape(568,122,true,MathF.Max(0,Height_(r,r.msl)),r.imperial?100:50,27,2,99999,Green);
+            Label(636,SkyLow+10,r.imperial?"FT":"M",2,Text);
+            // Vertical speed bar on the outer edge, full scale 30 m/s.
+            int low=SkyLow+48;
+            Box(692,low,2,Height-HeadH-low,Rim);
+            for(int i=-3;i<=3;i++)Box(692,AY-1+i*58,i==0?18:10,i==0?3:2,i==0?White:Dim);
+            int len=Round(Clamp(r.climb/30f,-1,1)*174);
+            Box(702,len<0?AY+len:AY,14,Math.Max(2,Math.Abs(len)),r.climb<-15?Amber:Green);
+        }
+
+        // ---- cards ----
+        void Card_(int x,int y,int w,string label,Color32 tint)
+        {
+            Frame(x,y,w,78,2,Rim);
+            Label(x+10,y+47,label,2,tint,-1);
+        }
+        void Radio(Readings r,int x,int y,int w,int size)
+        {
+            bool low=r.agl<60 && r.gear!="DOWN";
+            Card_(x,y,w,"RALT",low?Amber:Text);
+            int at=y+(size>4?14:6);
+            if(r.agl>1500)Label(x+w-12,at,"---",size-1,Dim,1);
+            else ValueFit(x+w-12,at,Round(Height_(r,r.agl)),size,low?Amber:Green,w-(size>4?104:20),1);
+        }
+        void Climb(Readings r,int x,int y,int w,int size)
+        {
+            Card_(x,y,w,"V/S",Text);
+            ValueFit(x+w-12,y+(size>4?14:6),r.imperial?Round(r.climb*19.685f)*10:Round(r.climb),size,Green,w-(size>4?84:20),1,1,0,true);
+        }
+        /// <summary>Flaps as degrees of the lever, green when they stand still at either end.</summary>
+        void Flaps(Readings r,int x,int y,int w,int size)
+        {
+            Card_(x,y,w,"FLAP",Text);
+            int at=y+(size>4?14:6);
+            if(r.flaps<.02f)Label(x+w-12,at,"UP",size,Green,1);
+            else ValueFit(x+w-12,at,Round(r.flaps*FlapFull),size,r.flaps>.98f?Green:White,w-(size>4?104:20),1,1,0,false,true);
+        }
+        const float FlapFull=30;
+
+        void Rose(Readings r)
+        {
+            const int cx=360,cy=228,R=142;
+            // Compass card turns, the lubber line stays.
+            Arc(cx,cy,R,0,360,2.4f,Edge);
+            for(int d=0;d<360;d+=5)
+            {
+                float a=d-r.heading;
+                Radial(cx,cy,a,R-(d%30==0?18:d%10==0?12:7),R,d%30==0?3.6f:2f,d%30==0?White:Dim);
+                if(d%30!=0)continue;
+                int x=cx+Round((R-38)*MathF.Sin(a*Rad)),y=cy+Round((R-38)*MathF.Cos(a*Rad))-13;
+                if(d%90==0)Label(x,y,d==0?"N":d==90?"E":d==180?"S":"W",2,White);
+                else Value(x,y,d/10,2,Green);
+            }
+            Arrow(cx,cy+R-1,180,11,17,White);
+            if(r.moving)
+            {
+                float a=r.track-r.heading;
+                Radial(cx,cy,a,R-16,R+13,4,Green);
+                Disc(cx+(R+9)*MathF.Sin(a*Rad),cy+(R+9)*MathF.Cos(a*Rad),6,Green);
+            }
+            if(r.steer==2)
+            {
+                // Course needle with the lateral deviation bar, full scale 2.5 degrees, and the glide path scale.
+                float a=r.course-r.heading,s=MathF.Sin(a*Rad),c=MathF.Cos(a*Rad);
+                float off=Clamp(r.localizer/2.5f,-1,1)*62;
+                Radial(cx,cy,a,54,R-66,5,White);Radial(cx,cy,a,-(R-54),-54,5,White);
+                Arrow(cx+s*(R-52),cy+c*(R-52),a,11,20,White);
+                Arrow(cx+s*(R+2),cy+c*(R+2),a+180,9,16,White);
+                for(int k=-2;k<=2;k++)if(k!=0)Arc(cx+c*31*k,cy-s*31*k,4,0,360,2,White);
+                Stroke(cx+c*off-s*48,cy-s*off-c*48,cx+c*off+s*48,cy-s*off+c*48,5,White);
+                for(int k=-2;k<=2;k++)Arc(544,AY+k*40,k==0?0:4,0,360,k==0?0:2,White);
+                Box(536,AY-1,17,3,White);
+                int gy=AY+Round(Clamp(r.glide/.7f,-1,1)*84);
+                Point(544,gy+11);Point(553,gy);Point(544,gy-11);Point(535,gy);Fill(White);
+            }
+            else if(r.steer>0)
+            {
+                float a=r.bearing-r.heading;
+                float s=MathF.Sin(a*Rad),c=MathF.Cos(a*Rad);
+                Radial(cx,cy,a,40,R-72,4,White);Radial(cx,cy,a,-(R-58),-40,4,White);
+                Arrow(cx+s*(R+2),cy+c*(R+2),a+180,10,18,White);
+            }
+            Stroke(cx,cy-25,cx,cy+26,6,White);Stroke(cx-24,cy-1,cx+24,cy-1,6,White);Stroke(cx-10,cy-20,cx+10,cy-20,5,White);
+            Plate(cx-62,SkyLow-50,124,46,Ink,White);
+            Value(cx,SkyLow-42,Round(r.heading)%360,3,Green,0,3,0,false,true);
+
+            // Data cards left and right of the rose.
+            const int L=8,Rr=542,w=170;
+            Card_(L,340,w,"MACH",Text);ValueFit(L+w-12,346,Round(r.mach*100),4,Speeding(r)?Fire:Green,w-20,1,3,2);
+            Card_(L,254,w,"G",Text);ValueFit(L+w-12,260,Round(r.g*10),4,r.g>r.loadLimit?Fire:r.g>r.loadLimit-.3f||r.g<-.5f?Amber:Green,w-50,1,2,1);
+            Flaps(r,L,168,w,4);
+            Card_(L,82,w,"GEAR",Text);Fit(L+w-12,88,r.gear,4,GearTone(r),w-20,1);
+            Radio(r,Rr,340,w,4);
+            Climb(r,Rr,254,w,4);
+            Card_(Rr,168,w,"FUEL T",Text);ValueFit(Rr+w-12,174,Round(r.fuelKg*.01f),4,FuelTone(r.fuel),w-20,1,2,1);
+            if(r.steer>0)
+            {
+                Card_(Rr,82,w,RangeUnit(r),White);
+                float d=Range(r,r.range);
+                ValueFit(Rr+w-12,88,d<100?Round(d*10):Round(d),4,White,w-20,1,d<100?2:1,d<100?1:0);
+            }
+            else{Card_(Rr,82,w,"GS KT",Text);ValueFit(Rr+w-12,88,Round(r.ground*Knots),4,Green,w-20,1);}
+        }
+    }
+}

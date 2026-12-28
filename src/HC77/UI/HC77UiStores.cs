@@ -1,0 +1,121 @@
+// HC77UiStores: read-only stores/door helpers shared by the station boxes and the hardpoint diagram.
+//
+// Native facts (rt-work/il):
+//   * Weapon.GetAmmoTotal() is the remaining stock of one weapon object: MountedCargo / MountedMissile 1 until fired then 0
+//     (the object is also deactivated), MissileLauncher ammo + reloading, Gun ammo including magazines. GetFullAmmo() is the
+//     capacity (base 1, launcher maxAmmo, gun magazines). Both public virtual.
+//   * WeaponStation fires Weapons[weaponIndex] next; weaponIndex is private (read through HC77Reflect; when missing, the
+//     whole selected station is highlighted instead of only the next store).
+//   * Hardpoint.GetCargoDoor() returns bayDoors[0] (public). CargoRamp.IsOpen() is public; the ramp disables itself once it
+//     has latched closed and destroys itself when its part detaches. A plain BayDoor is enabled while not fully closed and
+//     keeps its 0..1 travel in the protected field openAmount (reflection, optional).
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace HC77Runtime
+{
+    internal enum HC77DoorState { None, Closed, Moving, Open, Lost }
+
+    internal static class HC77UiStores
+    {
+        static readonly AccessTools.FieldRef<WeaponStation, int> StationWeaponIndex = HC77Reflect.Field<WeaponStation, int>("weaponIndex");
+        static readonly AccessTools.FieldRef<BayDoor, float> DoorOpenAmount = HC77Reflect.Field<BayDoor, float>("openAmount");
+
+        public static bool HasNextWeaponIndex => StationWeaponIndex != null;
+
+        /// <summary>The store the station launches next, or null (unknown / empty).</summary>
+        public static Weapon NextWeapon(WeaponStation station)
+        {
+            if (station?.Weapons == null || StationWeaponIndex == null) return null;
+            int i = StationWeaponIndex(station);
+            if (i < 0 || i >= station.Weapons.Count) return null;
+            var w = station.Weapons[i];
+            return w != null ? w : null;
+        }
+
+        /// <summary>The currently selected station of the aircraft (null when none).</summary>
+        public static WeaponStation Selected(Aircraft aircraft)
+        {
+            var wm = aircraft != null ? aircraft.weaponManager : null;
+            return wm != null ? wm.currentWeaponStation : null;
+        }
+
+        /// <summary>Sum of remaining stock and capacity over <paramref name="weapons"/> (fired items included as 0).</summary>
+        public static void Count(List<Weapon> weapons, out int remaining, out int capacity)
+        {
+            remaining = 0; capacity = 0;
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                var w = weapons[i];
+                if (w == null) continue;
+                remaining += Mathf.Max(0, w.GetAmmoTotal());
+                capacity += Mathf.Max(1, w.GetFullAmmo());
+            }
+        }
+
+        /// <summary>First bay door / ramp of the given sets' hardpoints (install/loadout time).</summary>
+        public static BayDoor FindDoor(HC77Stations stations, int[] sets)
+        {
+            if (stations == null || sets == null) return null;
+            for (int s = 0; s < sets.Length; s++)
+            {
+                var set = stations.GetSet(sets[s]);
+                if (set?.hardpoints == null) continue;
+                for (int h = 0; h < set.hardpoints.Count; h++)
+                {
+                    var hp = set.hardpoints[h];
+                    if (hp?.bayDoors == null || hp.bayDoors.Length == 0) continue;
+                    var d = hp.GetCargoDoor();
+                    if (d != null) return d;
+                }
+            }
+            return null;
+        }
+
+        public static HC77DoorState ReadDoor(BayDoor door, bool hadDoor, bool isRamp)
+        {
+            if (!hadDoor) return HC77DoorState.None;
+            if (door == null) return HC77DoorState.Lost;          // destroyed (ramp part detached)
+            if (isRamp)
+            {
+                var ramp = (CargoRamp)door;
+                if (!ramp.enabled) return HC77DoorState.Closed;   // latched
+                return ramp.IsOpen() ? HC77DoorState.Open : HC77DoorState.Moving;
+            }
+            if (!door.enabled) return HC77DoorState.Closed;
+            if (DoorOpenAmount == null) return HC77DoorState.Open;
+            return DoorOpenAmount(door) >= HC77Config.HudUi.DoorOpenFraction ? HC77DoorState.Open : HC77DoorState.Moving;
+        }
+
+        public static string DoorText(HC77DoorState s, bool isRamp)
+        {
+            switch (s)
+            {
+                case HC77DoorState.Closed: return isRamp ? HC77Config.HudUi.RampClosedText : HC77Config.HudUi.DoorsClosedText;
+                case HC77DoorState.Moving: return isRamp ? HC77Config.HudUi.RampMovingText : HC77Config.HudUi.DoorsMovingText;
+                case HC77DoorState.Open: return isRamp ? HC77Config.HudUi.RampOpenText : HC77Config.HudUi.DoorsOpenText;
+                case HC77DoorState.Lost: return isRamp ? HC77Config.HudUi.RampLostText : HC77Config.HudUi.DoorsLostText;
+                default: return string.Empty;
+            }
+        }
+
+        public static Color DoorColor(HC77DoorState s)
+        {
+            switch (s)
+            {
+                case HC77DoorState.Open:
+                case HC77DoorState.Moving: return HC77UiKit.Warning;
+                case HC77DoorState.Lost: return HC77UiKit.Alert;
+                default: return HC77UiKit.AllClear;
+            }
+        }
+
+        public static bool Contains(int[] sets, int set)
+        {
+            if (sets == null) return false;
+            for (int i = 0; i < sets.Length; i++) if (sets[i] == set) return true;
+            return false;
+        }
+    }
+}

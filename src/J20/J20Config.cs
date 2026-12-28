@@ -1,0 +1,99 @@
+// J-20 defaults. Player switches live in BepInEx/config/j20.runtime.cfg.
+namespace J20Runtime
+{
+    public static partial class J20Config
+    {
+        // ======================================================================================================
+        // Identity
+        // ======================================================================================================
+        public const string PluginGuid = "j20.runtime";
+        public const string PluginName = "J20.Runtime";
+        /// <summary>J-20 initial runtime companion.</summary>
+        public const string PluginVersion = "0.2.0";
+        public const string HarmonyId = "j20.runtime";
+        public const string DefinitionKey = J20Names.DefinitionKey;
+        /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>
+        public const string BlueprinterGuid = "com.nikkorap.blueprinter";
+
+        // ======================================================================================================
+        // Root inertia tensor (design.json mass.rootInertiaTensor; J20RootInertia.cs)
+        // ======================================================================================================
+        // Postfix Aircraft.SetComplexPhysics (after the native ResetCenterOfMass) and UnitPart.ModifyMass on the root body, plus a per-step
+        // backstop while locally simulated in complex physics; SetSimplePhysics (native ResetInertiaTensor) is left native (merged body).
+        public static class RootInertia
+        {
+            public const bool Explicit = J20Names.RootInertiaExplicit;
+            public const float Pitch = J20Names.RootInertiaPitch;
+            public const float Yaw = J20Names.RootInertiaYaw;
+            public const float Roll = J20Names.RootInertiaRoll;
+            public const float RotX = J20Names.RootInertiaRotX;
+            public const float RotY = J20Names.RootInertiaRotY;
+            public const float RotZ = J20Names.RootInertiaRotZ;
+            public const float RotW = J20Names.RootInertiaRotW;
+            /// <summary>Relative per-axis mismatch that counts as "changed". Runtime-chosen: 1e-4 is far above float round-off of a
+            /// stored value and far below any physical change.</summary>
+            public const float RelTol = 1e-4f;
+            /// <summary>Rotation mismatch (deg) that counts as changed. Runtime-chosen.</summary>
+            public const float RotTolDeg = 0.01f;
+            /// <summary>Second log line of the applied tensor, this long after the first apply.</summary>
+            public const float SecondLogDelay = 60f;
+            /// <summary>Per-step backstop: compare the root tensor with the design every N FixedUpdates (1 = every step; one
+            /// Vector3 + Quaternion read, well under 1 us). Runtime-chosen.</summary>
+            public const int BackstopEverySteps = 1;
+        }
+
+        // ======================================================================================================
+        // Contact exclusion / ejection clearance (J20Contacts.cs; design.json runtime.components.contactExclusion)
+        // ======================================================================================================
+        public static class Contacts
+        {
+            /// <summary>Census of the own collider set every 2 s; a full rebuild only when it changed (incremental), plus the
+            /// lifecycle triggers (Tu-160 / CI-109 pattern).</summary>
+            public const float CensusInterval = 2f;
+            /// <summary>Default pair pruning margin (m): own hulls whose root-frame AABBs come within it are paired (design.json
+            /// "generic root-frame AABB, margin 0.1 m"; MiG-31BM 0.1.53, Su-35 Runtime106). The live value is the config entry
+            /// [Physics] AttachedContactMargin, resolved by J20ContactLogic.ResolveMargin (clamp 0.01-0.5, NaN -> 0.1).</summary>
+            public const float PruneMargin = J20ContactLogic.DefaultMargin;
+            /// <summary>Release margin for detached parts: PhysX default contact offset 0.01 m (skill runtime-companion.md).</summary>
+            public const float ReleaseMargin = 0.01f;
+            /// <summary>Tracked pairs re-asserted per FixedUpdate (bounded round-robin backstop; ~0.1 us per GetIgnoreCollision,
+            /// skill runtime-companion.md MiG-31BM measurement: about 26 us per step at 256).</summary>
+            public const int BackstopPairsPerStep = 256;
+            /// <summary>Detached-pair release checks per FixedUpdate.</summary>
+            public const int ReleaseChecksPerStep = 32;
+            /// <summary>Seconds an ejected canopy keeps being cleared against the airframe. Runtime-chosen (Su-35 EjectionClearance
+            /// arms for 5 s from StartEjectionSequence; the canopy itself fires within fireTime 0.2 s, donor facts).</summary>
+            public const float CanopyClearanceWindow = 5f;
+            /// <summary>The full canopy x airframe pass runs when the ejection collider becomes active, at the latest this long after
+            /// arming. The ejection sequence (Aircraft.StartEjectionSequence) reaches Canopy.Eject first; 1.0 s covers it. Runtime-chosen.</summary>
+            public const float CanopyArmMaxDelay = 1.0f;
+            /// <summary>Bail-out without a seat on the ground stays native (skill runtime-companion.md "Ejection clearance").</summary>
+            public const float BailOutMinRadarAlt = 2f;
+            /// <summary>Seconds an ejected seat / pilot keeps being cleared against the own hulls. Runtime-chosen (3 s at 1.5 m rail
+            /// end and ~20 m/s seat speed is far beyond the airframe).</summary>
+            public const float BailOutClearanceWindow = 3f;
+        }
+
+        // ======================================================================================================
+        // Wing mechanization jam (J20WingMechanization.cs)
+        // ======================================================================================================
+        public static class WingMechanization
+        {
+            /// <summary>Default part-key patterns whose ControlSurface / HighLiftDevice jam on their own damage (L10: LEVCON =
+            /// ControlSurface, LE flaps = HighLiftDevice; design.json parts LEVCON_X, LEFlapIn_X, LEFlapOut_X).</summary>
+            public const string DefaultKeys = "LEVCON;LEFlap";
+            /// <summary>Default jam threshold in hit points (MiG-31 R083 slat rule; FS-41 animated surfaces stop below 30 HP).</summary>
+            public const float DefaultJamHitPoints = J20JamLogic.DefaultJamHitPoints;
+        }
+
+        // ======================================================================================================
+        // Vapour points (J20VaporPoints.cs)
+        // ======================================================================================================
+        public static class VaporPoints
+        {
+            /// <summary>Default table "point>owner part key": the donor VaporEffect wingtip vortices (Multirole1 wingtip_X/wingtipvortex_X,
+            /// Design/donor/multirole1-facts.md) ride the part that carries the tip (design.json WingOuter_X role "tip vortex").</summary>
+            public const string DefaultTable = "wingtipvortex_L>WingOuter_L;wingtipvortex_R>WingOuter_R";
+        }
+    }
+}

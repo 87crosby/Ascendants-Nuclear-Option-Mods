@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion>
+    <AssemblyName>Mi26.Runtime</AssemblyName><Version>0.2.1</Version>
+    <GameRoot Condition="'$(GameRoot)' == ''">A:\SteamLibrary\steamapps\common\Nuclear Option</GameRoot>
+    <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+    <DebugType>none</DebugType><Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- L1 paint atlas charts for DamageFinishes (art.paint.chartsIn). Staging builds copy only Source/Game, so the
+         project root is a property; without the file the DLL still builds and DamageFinishes skips chart damage. -->
+    <Mi26Project Condition="'$(Mi26Project)' == ''">$(ModProjects)\Mi-26</Mi26Project>
+    <PaintCharts>$(Mi26Project)\Source\Art\paint_charts.json</PaintCharts>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(PaintCharts)')">
+    <EmbeddedResource Include="$(PaintCharts)" LogicalName="Mi26.paint_charts.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(GameRoot)\BepInEx\core\BepInEx.dll;$(GameRoot)\BepInEx\core\0Harmony.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\Mirage.dll;$(Managed)\UnityEngine.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\UnityEngine.PhysicsModule.dll;$(Managed)\UnityEngine.ParticleSystemModule.dll;$(Managed)\UnityEngine.AudioModule.dll;$(Managed)\UnityEngine.ImageConversionModule.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll;$(Managed)\UnityEngine.UIModule.dll;$(Managed)\UniTask.dll;$(Managed)\Newtonsoft.Json.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\Fonts\Panel.bin" LogicalName="Mi26.PanelType" />
+  </ItemGroup>
+</Project>
