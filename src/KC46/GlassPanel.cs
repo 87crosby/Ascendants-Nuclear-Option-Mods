@@ -47,7 +47,7 @@ namespace KC46
         // map
         internal readonly Mark[] marks=new Mark[192]; internal int markCount; internal float mapRange=80;
         internal readonly Target[] targets=new Target[8]; internal int targetCount,targetTotal; internal int missiles;
-        internal int friends,hostiles; internal bool nativeFeed;
+        internal int friends,hostiles; internal bool nativeFeed,targetFeed;
 
         internal struct Engine{internal float rpm,thrust,total,flow,egt;internal bool gone,fire,damaged,off;}
         internal struct Tank{internal string name;internal float level,capacity;internal bool gone;}

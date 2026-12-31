@@ -15,7 +15,7 @@ namespace H6K
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.h6k", "H-6K", "0.3.0")]
+    [BepInPlugin("local.h6k", "H-6K", "0.3.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

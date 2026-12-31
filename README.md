@@ -31,7 +31,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's FB-62 Caracal](src/FB62) | 0.3.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/FB62-v0.3.1) |
 | [Ascendant's FS-72 Gyrfalcon](src/FS72) | 0.4.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/FS72-v0.4.0) |
 | [Ascendant's H-20](src/H20) | 0.3.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/H20-v0.3.1) |
-| [Ascendant's H-6K](src/H6K) | 0.3.0 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/H6K-v0.3.0) |
+| [Ascendant's H-6K](src/H6K) | 0.3.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/H6K-v0.3.1) |
 | [Ascendant's HC-74](src/HC74) | 0.7.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/HC74-v0.7.2) |
 | [Ascendant's HC-77](src/HC77) | 0.5.3 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/HC77-v0.5.3) |
 | [Ascendant's HC-87 Manta](src/HC87) | 0.2.0 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/HC87-v0.2.0) |
@@ -42,7 +42,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's J-35](src/J35) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/J35-v0.2.1) |
 | [Ascendant's J-36](src/J36) | 0.3.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/J36-v0.3.1) |
 | [Ascendant's Ka-52 Alligator](src/KA52) | 0.5.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KA52-v0.5.0) |
-| [Ascendant's KC-46A Pegasus](src/KC46) | 0.1.0 | Armory, XL Hangar, Aerial Refuel | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KC46-v0.1.0) |
+| [Ascendant's KC-46A Pegasus](src/KC46) | 0.1.1 | Armory, XL Hangar, Aerial Refuel | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KC46-v0.1.1) |
 | [Ascendant's MC-31](src/PALA36) | 0.5.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/PALA36-v0.5.1) |
 | [Ascendant's MC-36](src/MC36) | 0.9.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MC36-v0.9.1) |
 | [Ascendant's MH-47G Chinook](src/MH47) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MH47-v0.1.0) |

@@ -423,7 +423,7 @@ namespace KC46
             Label(312,160,"CLOSE",2,Text,-1);if(k.receiver)Value(x,154,Round(k.closure*10),4,k.closure>1.5f&&k.range<100?Amber:Green,1,2,1,true);else Label(x,154,"---",4,Dim,1);
             Label(20,96,"GIVEN T",2,Text,-1);ValueFit(290,90,Round(k.given*.01f),4,Lime,140,1,2,1);
             Label(312,96,"KG/MIN",2,Text,-1);ValueFit(x,90,Round(k.rate*60),4,k.rate>.5f?Lime:Dim,110,1);
-            Head(r.nativeFeed?"NOSE CAMERA":"BOOM CAMERA",r);
+            Head(r.targetFeed?"TARGET CAMERA":r.nativeFeed?"NOSE CAMERA":"BOOM CAMERA",r);
             Tabs(WideTabs,0,Touch.Cam);
         }
 

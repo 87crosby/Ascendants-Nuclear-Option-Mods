@@ -27,6 +27,7 @@ namespace KC46
         public UnitPart nose;
         /// <summary>The game's own camera picture is shown.</summary>
         public bool native;
+        internal bool target;                                       // the picture shows the chosen target
         /// <summary>Pictures laid into the pages since the camera was switched on.</summary>
         public int frames;
         /// <summary>Different brightness steps in the newest boom picture. A black or empty picture has one or two.</summary>
@@ -108,8 +109,11 @@ namespace KC46
             if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
             bool rear=!boom || !boom.carrier || Whole(boom.carrier);
             bool stowed=!boom || !boom.Whole || boom.ElevationNow<BoomVisual.StowElevation+1.5f;
+            // A chosen target comes before every other picture.
+            bool chosen=aircraft.weaponManager && aircraft.weaponManager.GetTargetList().Count>0;
             bool was=native;
-            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.Operators && (stowed || !rear);
+            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.Operators && (chosen || stowed || !rear);
+            target=native && chosen;
             if(!native && !rear){Blank();return;}
             if(native!=was)last=-9;
             if(stage==3)Upload();

@@ -206,7 +206,7 @@ namespace KC46
             else{face.due=next;face.dark=!online;face.drawn=true;}
             readings.dark=!online;
             if(online)Sample(now);else Lamps=0;
-            readings.nativeFeed=video && video.native;
+            readings.nativeFeed=video && video.native;readings.targetFeed=readings.nativeFeed && video.target;
             panel.hover=pick==aimed?finger:Touch.None;
             stage=1;
             go.Set();
