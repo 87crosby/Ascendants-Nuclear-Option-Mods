@@ -70,6 +70,7 @@ namespace F15EX
             internal MeshRenderer renderer;
             internal Pane pane;
             internal Page page;
+            internal bool auto_;                                    // shows the target picture by itself until the pilot picks a page
             internal float last=Never;                              // time of the readings in the picture; Never = draw it at once
             internal float rest;                                    // a page that failed is not tried again before this time
             internal Texture2D picture;
@@ -198,7 +199,7 @@ namespace F15EX
         {
             glass=new Face[Panes.Length];
             for(int i=0;i<glass.Length;i++)
-                glass[i]=new Face{renderer=faces[Panes[i].face],pane=Panes[i],page=Panes[i].first};
+                glass[i]=new Face{renderer=faces[Panes[i].face],pane=Panes[i],page=Panes[i].first,auto_=Auto(Panes[i])};
             for(int i=0;i<glass.Length;i++){int twin=Twin(i);if(twin>=0)glass[i].source=glass[twin];}
             BindKeys();
             panel=new InstrumentPanel();
@@ -323,6 +324,9 @@ namespace F15EX
             return ages;
         }
 
+        /// <summary>The right third of the front display. The stores list gives way to the picture of the targeting or landing camera while the game runs it. The armed weapon stays on the top line.</summary>
+        static bool Auto(in Pane p)=>p.pages && !p.far && p.first==Page.Stores;
+
         void Send(bool online,bool inside)
         {
             float now=Time.unscaledTime,worst=0;
@@ -339,6 +343,7 @@ namespace F15EX
             }
             if(pick<0)return;
             var face=glass[pick];
+            if(face.auto_)face.page=video && video.Running?Page.Camera:face.pane.first;
             job=pick;jobPage=face.page;sent=now;
             face.last=now;
             face.dark=!online;
@@ -537,7 +542,7 @@ namespace F15EX
         static void Now(Face f){f.last=Never;f.rest=0;}
         void Restore()
         {
-            foreach(var f in glass)f.page=f.pane.first;
+            foreach(var f in glass){f.page=f.pane.first;f.auto_=Auto(f.pane);}
             brightness=3;range=80;if(video)video.narrow=false;
             Refresh();
         }
@@ -546,7 +551,7 @@ namespace F15EX
         {
             if(i<0 || !glass[i].pane.pages)return;
             var f=glass[i];
-            f.page=(Page)(((int)f.page+way+Tabs)%Tabs);
+            f.page=(Page)(((int)f.page+way+Tabs)%Tabs);f.auto_=false;
             Now(f);
         }
 
@@ -635,7 +640,7 @@ namespace F15EX
         {
             var f=glass[index];
             Now(f);
-            if(touch>=Touch.Pfd && touch<=Touch.Ctrl){if(f.pane.pages)f.page=Page.Flight+(touch-Touch.Pfd);return;}
+            if(touch>=Touch.Pfd && touch<=Touch.Ctrl){if(f.pane.pages){f.page=Page.Flight+(touch-Touch.Pfd);f.auto_=false;}return;}
             switch(touch)
             {
                 case Touch.PagePrev:Step(index,-1);return;

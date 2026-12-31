@@ -65,7 +65,7 @@ namespace Mi8
         }
 
         // The live picture keeps its own shape inside the space below the strip.
-        internal void VideoRect(int width,int height,out float x,out float y,out float w,out float h)
+        internal static void VideoRect(int width,int height,out float x,out float y,out float w,out float h)
         {
             const float room=712,span=468,pixel=720f/540*182/244;
             float aspect=Math.Max(1,width)/(float)Math.Max(1,height)*pixel;
@@ -73,7 +73,15 @@ namespace Mi8
             x=(720-w)*.5f;y=6+(span-h)*.5f;
         }
 
-        internal void Camera(in Readings a)
+        // The same place in pixels of the whole sheet, above a foot of its own.
+        internal static RectInt VideoPixels(int width,int height,int across,int up,int foot)
+        {
+            VideoRect(width,height,out float x,out float y,out float w,out float h);
+            float s=across/720f;
+            return new RectInt(Round(x*s),foot+Round(y*s),Round(w*s),Round(h*s));
+        }
+
+        internal void Camera(in Readings a,bool landing)
         {
             Clear();
             VideoRect(a.camW,a.camH,out float x,out float y,out float w,out float h);
@@ -83,7 +91,7 @@ namespace Mi8
                 float u=(i&1)==0?x-3:x+w+3,v=i<2?y-3:y+h+3,du=(i&1)==0?18:-18,dv=i<2?18:-18;
                 Line(u,v,u+du,v,2.4f,Green);Line(u,v,u,v+dv,2.4f,Green);
             }
-            if(Strip("TARGET",a.alert,a.critical,a.extra))return;
+            if(Strip(landing?"LANDING":"TARGET",a.alert,a.critical,a.extra))return;
             Power(a);
         }
         void Power(in Readings a)

@@ -23,6 +23,9 @@ namespace Mi8
         readonly byte[] zones = new byte[10];
         float next;
         bool turn;
+        readonly TargetWindow target = new TargetWindow();
+        int feedWidth, feedHeight;
+        bool framed, ordered;               // the right sheet has the frame of the target page; the drawing in work will have it
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
 
         void Start()
@@ -35,8 +38,17 @@ namespace Mi8
         void Update()
         {
             if (!GameManager.GetLocalAircraft(out var local) || local != aircraft ||
-                CameraStateManager.cameraMode != CameraMode.cockpit) return;
-            press?.Collect();
+                CameraStateManager.cameraMode != CameraMode.cockpit)
+            {
+                target.Hide(rightMat, rightTex);
+                return;
+            }
+            if (press != null && press.Collect() && !turn) framed = ordered;
+            var feed = RightOnline && right ? target.Feed(aircraft) : null;
+            feedWidth = feed ? feed.width : 0;
+            feedHeight = feed ? feed.height : 0;
+            if (feed && framed) target.Show(rightMat, rightTex, feed, InstrumentPanel.VideoPixels(feedWidth, feedHeight, W, H, 0));
+            else target.Hide(rightMat, rightTex);
             if (Time.unscaledTime < next || press != null && !press.Ready) return;
             next = Time.unscaledTime + .033f;
             if (condition == null)
@@ -68,8 +80,9 @@ namespace Mi8
 
         Action<InstrumentPanel> Page(bool primary)
         {
+            if (!primary) ordered = false;
             if (primary ? !LeftOnline : !RightOnline) return Dark;
-            var a = new Readings { zones = zones, camW = 4, camH = 3 };
+            var a = new Readings { zones = zones, camW = feedWidth, camH = feedHeight };
             CabinScreens.Read(aircraft, ref a);
             CabinScreens.Read(shafts, turbines, ref a);
             a.tail = tail ? tail.GetRPM() * Airframe.TailVisualRpm / Airframe.TailRpm : 0;
@@ -83,12 +96,16 @@ namespace Mi8
                 a.extra = condition.Count - 1;
             }
             if (primary) return p => p.Flight(a);
+            ordered = feedWidth > 0;
+            bool landing = target.Landing;
+            if (ordered) return p => p.Camera(a, landing);
             condition.Survey(ref a);
             return p => p.Systems(a);
         }
 
         void OnDestroy()
         {
+            target.Release();
             if (leftTex) Destroy(leftTex); if (rightTex) Destroy(rightTex);
             if (leftMat) Destroy(leftMat); if (rightMat) Destroy(rightMat);
         }

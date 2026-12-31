@@ -532,7 +532,9 @@ namespace MH60X
                     var turn = mount.localRotation;
                     bool landing = name == "camMountLanding";
                     mount.SetParent(landing ? parts["cockpit_F"].transform : ball.transform,false);
-                    mount.position = World(landing ? new Vector3(0f,.52f,3.45f) : SightEye);
+                    // The hull hides everything astern of the nose, so the rear view starts under the tail boom.
+                    mount.position = World(landing ? new Vector3(0f,.52f,3.45f) : 
+                        name == "camMountRear" ? new Vector3(0f,.45f,-7f) : SightEye);
                     mount.localRotation = turn;
                 }
             }

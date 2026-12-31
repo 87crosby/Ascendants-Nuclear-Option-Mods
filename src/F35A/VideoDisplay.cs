@@ -13,7 +13,7 @@ namespace F35A
     {
         // Aircraft frame, metres (y = H - 1.92, z = Rig.Datum - s). The EOTS window reaches from s 1.16 to 1.93, its lowest point lies at
         // s 1.63, H 1.17. The eye of the camera is 5 cm below it, so no part of the window stands in the picture.
-        static readonly Vector3 Turret=new Vector3(0,-.80f,Rig.Datum-1.64f);
+        static readonly Vector3 Turret=new Vector3(0,-.80f,Rig.Datum-1.64f),Aft=new Vector3(0,-.8f,-4.5f);   // Aft: from the nose the own hull hides what is astern
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
         const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
@@ -43,7 +43,7 @@ namespace F35A
             void Seat(string field,Vector3 at,Quaternion look)=>
                 Fields.Get<Transform>(optics,field).SetPositionAndRotation(a.transform.TransformPoint(at),a.transform.rotation*look);
             Seat("camMountForward",Turret,Quaternion.identity);
-            Seat("camMountRear",Turret,Quaternion.Euler(0,180,0));
+            Seat("camMountRear",Aft,Quaternion.Euler(0,180,0));
             Seat("camMountLanding",Turret,Quaternion.Euler(Droop,0,0));
             Fields.Set(optics,"landingCamFoV",56f);
         }

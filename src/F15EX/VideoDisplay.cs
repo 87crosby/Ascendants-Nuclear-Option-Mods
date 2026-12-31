@@ -13,7 +13,7 @@ namespace F15EX
     {
         // Aircraft frame, metres. Targeting pod under the left intake (Source/Art/cft.py: axis x -1.27, h -1.010, glass head from s 7.45, tail at
         // s 9.77): the camera stands just ahead of the glass, the view aft starts just behind the tail.
-        static readonly Vector3 Turret=new Vector3(-1.27f,-1.02f,Rig.Datum-7.42f),Aft=new Vector3(-1.27f,-1.05f,Rig.Datum-9.82f);
+        static readonly Vector3 Turret=new Vector3(-1.27f,-1.02f,Rig.Datum-7.42f),Fore=new Vector3(0,-.6f,9.5f),Aft=new Vector3(0,-.58f,-6.5f);   // target views: below the nose and below the tail, clear of the hull
         const string Carrier="intake_L";                            // the part that carries the pod
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
         const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
@@ -44,7 +44,7 @@ namespace F15EX
             // The donor mounts do not fit the F-15EX.
             void Seat(string field,Vector3 at,Quaternion look)=>
                 Fields.Get<Transform>(optics,field).SetPositionAndRotation(a.transform.TransformPoint(at),a.transform.rotation*look);
-            Seat("camMountForward",Turret,Quaternion.identity);
+            Seat("camMountForward",Fore,Quaternion.identity);
             Seat("camMountRear",Aft,Quaternion.Euler(0,180,0));
             Seat("camMountLanding",Turret,Quaternion.Euler(Droop,0,0));
             Fields.Set(optics,"landingCamFoV",56f);
@@ -54,6 +54,16 @@ namespace F15EX
         {
             aircraft=GetComponent<Aircraft>();
             glass=GetComponent<Displays>();
+        }
+
+        /// <summary>The game's own camera runs now: a target is selected or the landing camera is on.</summary>
+        internal bool Running
+        {
+            get
+            {
+                if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
+                return nose && !nose.IsDetached() && nose.hitPoints>0 && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            }
         }
 
         void LateUpdate()
@@ -72,8 +82,7 @@ namespace F15EX
                 return;
             }
             alive=true;
-            if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
-            native=feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            native=Running;
             if(native)Quiet();
             if(Time.unscaledTime<next || !Camera.main)return;
             next=Time.unscaledTime+(native?FeedBeat:OwnBeat);
