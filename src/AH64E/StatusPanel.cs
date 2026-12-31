@@ -43,6 +43,26 @@ namespace AH64E
             }
         }
 
+        // The game's own outline sits in the lower right corner of its box, because a picture kept in proportion is placed by its pivot and the game puts
+        // that pivot on the screen anchor. The part pictures and the engine fire marks sit in the middle of the box, so on a narrow aircraft the colours
+        // stood beside the outline. Draw the outline on a layer of its own in the middle of the same box; everything then lies on top of each other.
+        static Image CentredOutline(StatusDisplay status, Image donor)
+        {
+            if (!donor) return donor;
+            var image = new GameObject("outline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+            image.gameObject.layer = donor.gameObject.layer;
+            var rt = image.rectTransform;
+            rt.SetParent(donor.transform, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            rt.SetAsFirstSibling();                       // below the fire marks
+            image.sprite = donor.sprite; image.material = donor.material; image.color = donor.color;
+            image.preserveAspect = true; image.raycastTarget = false;
+            donor.enabled = false;
+            Fields.Set(status, "aircraftBackground", image);
+            return image;
+        }
+
         static Sprite Create(string key, bool[] mask, bool outline)
         {
             var pixels = new Color32[W*H];
@@ -73,7 +93,7 @@ namespace AH64E
             var status = clone.GetComponent<StatusDisplay>();
             if (!status || masks.Count == 0) return;
             var old = Fields.Get<List<PartStatusDisplay>>(status,"statusDisplays");
-            var background = Fields.Get<Image>(status,"aircraftBackground");
+            var background = CentredOutline(status, Fields.Get<Image>(status,"aircraftBackground"));
             var template = old?.FirstOrDefault(d=> d != null && d.partImage);
             if (!background || template == null) return;
 
@@ -100,6 +120,7 @@ namespace AH64E
             background.sprite = Create("outline",outline,true);
             background.preserveAspect = true;
             Fields.Set(status,"statusDisplays",live);
+            EngineMarks.Add(status,masks,W,H,Scale,Middle);
         }
     }
 }

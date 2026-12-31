@@ -14,6 +14,7 @@ namespace Mi26
             {
                 case "PFD":title="FLIGHT";FlightPage(d);break;
                 case "ND":title="NAV";Navigation(d);break;
+                case "TARGET":case "LANDING":title=page;Target(d);break;
                 case "EICAS":title="ENGINES";Engines(d);break;
                 case "CARGO":title="CARGO";Cargo(d);break;
                 default:title=page??"---";break;
@@ -23,7 +24,7 @@ namespace Mi26
             if(!alert)switch(page)
             {
                 case "PFD":Item(246,"GS",Round(d.GsKmh),"km/h",Green);break;
-                case "ND":Item(292,"HDG",Round(d.HeadingDeg)%360,null,Green,0,false,3);break;
+                case "ND":case "TARGET":case "LANDING":Item(292,"HDG",Round(d.HeadingDeg)%360,null,Green,0,false,3);break;
                 case "EICAS":Item(276,"FUEL",Round(d.FuelRatio*100),"%",d.FuelLow?Amber:Green);break;
                 case "CARGO":
                     bool lost=d.RampState=="lost",shut=d.RampState=="closed";
@@ -113,6 +114,10 @@ namespace Mi26
             Span<float> lubber=stackalloc float[]{x,y+r-2,x-8,y+r+13,x+8,y+r+13};
             Fill(lubber,White);
             Ownship(x,y,0);
+            Position(d,moving);
+        }
+        void Position(MfdData d,bool moving)
+        {
             Tile(2,118,140,"TRACK",null,moving?Digits(Round(d.TrackDeg)%360,3,0,false,true):"---".AsSpan(),moving?Green:Text);
             Tile(146,118,140,"GS","km/h",Digits(Round(d.GsKmh)),Green);
             Tile(290,118,140,"RA","m",Digits(Round(d.RadarAltM)),d.RadarAltM<15?Amber:Green);
@@ -120,6 +125,32 @@ namespace Mi26
             Label(14,78,"HOME",1,Text,-1);Label(418,78,d.HasHome?d.HomeName:"NONE",1,d.HasHome?White:Text,1);
             Tile(2,2,212,"BEARING",null,d.HasHome?Digits(Round(d.HomeBearingDeg)%360,3,0,false,true):"---".AsSpan(),d.HasHome?Green:Text);
             Tile(218,2,212,"DISTANCE","km",d.HasHome?(d.HomeKm<10?Digits(Round(d.HomeKm*10),1,1):Digits(Round(d.HomeKm))):"---".AsSpan(),d.HasHome?Green:Text);
+        }
+
+        // The live picture over the full width, the heading below it and the position as on the navigation page.
+        static void TargetRect(int width,int height,out float x,out float y,out float w,out float h)
+        {
+            float aspect=Math.Max(1,width)/(float)Math.Max(1,height);
+            w=MathF.Min(420,278*aspect);h=w/aspect;x=(432-w)*.5f;y=514-h;
+        }
+        internal static RectInt TargetPixels(int width,int height,int across)
+        {
+            TargetRect(width,height,out float x,out float y,out float w,out float h);
+            float s=across/432f;
+            return new RectInt(Round(x*s),Round(y*s),Round(w*s),Round(h*s));
+        }
+        void Target(MfdData d)
+        {
+            TargetRect(d.CamW,d.CamH,out float x,out float y,out float w,out float h);
+            Cell(x-4,y-4,w+8,h+8,Dim);
+            for(int i=0;i<4;i++)
+            {
+                float u=(i&1)==0?x-3:x+w+3,v=i<2?y-3:y+h+3,du=(i&1)==0?18:-18,dv=i<2?18:-18;
+                Line(u,v,u+du,v,2.4f,Green);Line(u,v,u,v+dv,2.4f,Green);
+            }
+            Cell(2,176,428,52,Dim);
+            Heading(d.HeadingDeg,10,412,180,44);
+            Position(d,d.GsKmh>2);
         }
 
         static readonly string[] EngineRows={"PWR","N1","EGT","TQ"};

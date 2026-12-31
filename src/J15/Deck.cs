@@ -71,6 +71,7 @@ namespace J15.Runtime
             try
             {
                 var background=(Image)AccessTools.Field(typeof(StatusDisplay),"aircraftBackground").GetValue(__instance);
+                if (background) EngineMarks.Add(__instance,null,324,324,15.281f,145.4f);
                 if (background) background.sprite=ImageFor(55);
                 int count=0;
                 foreach(var image in __instance.GetComponentsInChildren<Image>(true))

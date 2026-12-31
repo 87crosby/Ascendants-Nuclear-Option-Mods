@@ -19,7 +19,7 @@ using UnityEngine;
 
 namespace J15.Runtime
 {
-    [BepInPlugin("j15.runtime","J-15 systems","0.2.1")]
+    [BepInPlugin("j15.runtime","J-15 systems","0.2.2")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin:BaseUnityPlugin
@@ -42,7 +42,7 @@ namespace J15.Runtime
             Joints035.Install(harmony, "J15"); Joints035.Passes(128, "J15");
             Fix035.Install(harmony, Logger);
             harmony.PatchAll(typeof(Plugin).Assembly); global::J15Loadouts.Menu.Install(harmony,Logger);
-            Log.LogInfo("J-15 runtime 0.2.1: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
+            Log.LogInfo("J-15 runtime 0.2.2: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
         }
         void OnDestroy(){J15Mfd116.Restore();DamageDedup.Reset();FanRotors.RestoreAll();ContactExclusions.RestoreAll();LiftPoints.RestoreAll();harmony?.UnpatchSelf();}
         internal static bool Owned(Unit unit)=>unit is Aircraft a&&a&&a.definition!=null&&a.definition.jsonKey=="J15"&&a.gameObject.scene.IsValid();

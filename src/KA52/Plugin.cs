@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace Ka52
 {
-    [BepInPlugin("local.ka52.aircraft", "Ka-52", "0.5.0")]
+    [BepInPlugin("local.ka52.aircraft", "Ka-52", "0.5.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -69,7 +69,6 @@ namespace Ka52
                     def.aircraftParameters.name = "KA52_Parameters";
                     def.aircraftParameters.aircraftName = def.unitName;
                     def.aircraftParameters.rankRequired = 0;
-                    Airframe.ConfigureStatusDisplay(def.aircraftParameters, holder);
                     var aircraft = prefab.GetComponent<Aircraft>();
                     ((Unit)aircraft).definition = def;
 
@@ -85,7 +84,9 @@ namespace Ka52
                     if (__instance.aircraft.Any(d => d.unitPrefab.GetComponent<NetworkIdentity>().PrefabHash == hash))
                         throw new InvalidDataException("Ka-52 prefab hash already registered.");
                     prefab.GetComponent<NetworkIdentity>().PrefabHash = hash;
-                    new Airframe(aircraft).Build(__instance);
+                    var frame = new Airframe(aircraft);
+                    frame.Build(__instance);
+                    frame.panel.Install(def.aircraftParameters, holder);
                     // The native purchase flow reads these lists from the template
                     // before it instantiates the player's aircraft.
                     foreach (var station in aircraft.weaponManager.hardpointSets)
@@ -124,7 +125,7 @@ namespace Ka52
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("KA52 0.5.0 registered with retractable gear, coaxial rotors and two liveries.");
+                Instance.Logger.LogInfo("KA52 0.5.1 registered with retractable gear, coaxial rotors and two liveries.");
             }
             catch (Exception ex)
             {

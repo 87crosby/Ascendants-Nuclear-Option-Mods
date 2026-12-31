@@ -40,6 +40,7 @@ namespace Ka52
         readonly Dictionary<string, Transform> wheels = new Dictionary<string, Transform>();
         readonly Dictionary<string, Transform[]> segments = new Dictionary<string, Transform[]>();
         readonly Dictionary<string, UnitPart> parts;
+        internal readonly StatusPanel panel = new StatusPanel();
 
         internal Airframe(Aircraft aircraft)
         {
@@ -69,25 +70,6 @@ namespace Ka52
         }
 
         internal Transform[] BladeSegments(string owner) => segments.TryGetValue(owner, out var s) ? s : null;
-
-        internal static void ConfigureStatusDisplay(AircraftParameters parameters, GameObject holder)
-        {
-            if (!parameters || !parameters.StatusDisplay) return;
-            var clone = Object.Instantiate(parameters.StatusDisplay, holder.transform, false);
-            clone.name = "StatusDisplay_KA52";
-            // Align HUD damage silhouette segment names 1:1 with the active Ka-52 UnitPart names.
-            var renames = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["AttackHelo1"] = "KA52",
-                ["shoulder_L"] = "weaponbay_L",
-                ["shoulder_R"] = "weaponbay_R",
-                ["tailrotor"] = "tailfin",
-            };
-            foreach (var tf in clone.GetComponentsInChildren<Transform>(true))
-                if (renames.TryGetValue(tf.name, out var next))
-                    tf.name = next;
-            parameters.StatusDisplay = clone;
-        }
 
         internal void Build(Encyclopedia encyclopedia)
         {

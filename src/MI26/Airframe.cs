@@ -232,9 +232,22 @@ namespace Mi26
             var bgSprite = Sprite.Create(outline, new Rect(0, 0, framePx[0], framePx[1]), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             bgSprite.name = "Mi26_status_outline";
             bgSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            // The donor picture is placed by its pivot, the lower right corner of the box, and the game puts that pivot on the screen anchor; the parts
+            // sit in the middle. Draw the outline on a layer of its own in the middle too, below the parts and the fire marks.
+            var layer = new GameObject("outline", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+            layer.gameObject.layer = background.gameObject.layer;
+            var area = layer.rectTransform;
+            area.SetParent(background.transform, false);
+            area.anchorMin = Vector2.zero; area.anchorMax = Vector2.one; area.offsetMin = area.offsetMax = Vector2.zero;
+            area.SetAsFirstSibling();
+            layer.material = background.material; layer.color = background.color; layer.raycastTarget = false;
+            background.enabled = false;
+            Fields.Set(status, "aircraftBackground", layer);
+            background = layer;
             background.sprite = bgSprite;
             background.preserveAspect = true;
             frame.SetAsLastSibling();
+            EngineMarks.Add(status, null, framePx[0], framePx[1], 16f, 394f);      // 16 pixels per metre, the origin of the aircraft in row 394
             Fields.Set(status, "statusDisplays", fresh);
             Plugin.Log("MI26 status display: " + made + " atlas segments (" + C.Parts.Length + " parts), donor segments hidden");
         }
@@ -821,6 +834,9 @@ namespace Mi26
                 var delta = ArtWorld(C.Markers.EoScanner.Pos) - camForward.position;
                 foreach (var tf in eo.GetComponentsInChildren<Transform>(true))
                     if (tf.name.StartsWith("targetCam", StringComparison.Ordinal)) tf.position += delta;
+                // Behind the hold the hull hides everything astern, so the rear view starts under the tail boom.
+                var astern = Fields.Get<Transform>(cam, "camMountRear");
+                if (astern) astern.position = root.TransformPoint(new Vector3(0f, -1.1f, -16.5f));
             }
             var landing = eo.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "landingCam");
             if (landing)

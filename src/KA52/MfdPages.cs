@@ -10,7 +10,7 @@ namespace Ka52
         internal Readings a;
         internal float lower,upper,lowerPart,upperPart,track,speedOverGround,right,forward,brightness,now;
         internal int page,slot,pressed,hot,head;
-        internal bool selecting,focused,dimming;
+        internal bool selecting,focused,dimming,landing;
         internal string gear;
         internal string[] alerts;
         internal bool[] severe;
@@ -23,7 +23,7 @@ namespace Ka52
     internal sealed partial class InstrumentPanel
     {
         internal static readonly string[] Keys={"FLT","NAV","ENG","HOV","SYS","TRD","DIM","BRT"};
-        static readonly string[] Titles={"FLIGHT","NAVIGATION","POWER","HOVER","SYSTEMS","TREND 30 s"};
+        static readonly string[] Titles={"FLIGHT","NAVIGATION","POWER","HOVER","SYSTEMS","TREND 30 s","TARGET"};
         const float Floor=54,Roof=396;
 
         internal void Page(in MfdState s)
@@ -36,9 +36,10 @@ namespace Ka52
                 case 2:Power(s);break;
                 case 3:Hover(s);break;
                 case 4:Systems(s);break;
+                case 6:Target(s);break;
                 default:Trends(s);break;
             }
-            if(!Strip(Titles[s.page],s.a.alert,s.a.critical,s.a.extra))
+            if(!Strip(s.page==6 && s.landing?"LANDING":Titles[s.page],s.a.alert,s.a.critical,s.a.extra))
             {
                 Label(430,Tall-38,"MFD",1,Text,-1);Value(490,Tall-38,s.slot+1,1,Text,-1);
                 if(s.selecting || s.dimming)Item(576,"BRT",Round(s.brightness*100),"%",Green);
@@ -53,7 +54,7 @@ namespace Ka52
             for(int k=0;k<8;k++)
             {
                 float x=90*k+2;
-                bool on=k==s.page,hit=k==s.pressed;
+                bool on=k<6 && k==s.page,hit=k==s.pressed;
                 if(on)Box(x,2,86,46,Green);
                 else if(hit)Box(x,2,86,46,Fill1);
                 Cell(x,2,86,46,hit || k==s.hot?White:on?Green:Line1,hit || k==s.hot?3f:1.7f);
@@ -104,6 +105,37 @@ namespace Ka52
             Readout(368,Floor+2*(h+gap),w,h,"TRACK",null,moving?Digits(Round(s.track)%360,3,0,false,true):"---".AsSpan(),4,moving?Green:Text);
             Readout(368,Floor+h+gap,w,h,"GROUND SPEED","km/h",Digits(Round(s.speedOverGround)),4,Green);
             Readout(368,Floor,w,h,"DRIFT",null,moving?Digits(Round(drift),1,0,true,true):"---".AsSpan(),4,moving?Green:Text);
+        }
+
+        // The live picture keeps its own shape between the title and the keys.
+        static void TargetRect(int width,int height,out float x,out float y,out float w,out float h)
+        {
+            const float room=700,span=Roof-Floor-8;
+            float aspect=Math.Max(1,width)/(float)Math.Max(1,height);
+            w=MathF.Min(room,span*aspect);h=w/aspect;
+            x=6;y=Floor+4+(span-h)*.5f;
+        }
+        internal static RectInt TargetPixels(int width,int height,int across)
+        {
+            TargetRect(width,height,out float x,out float y,out float w,out float h);
+            float s=across/720f;
+            return new RectInt(Round(x*s),Round(y*s),Round(w*s),Round(h*s));
+        }
+        void Target(in MfdState s)
+        {
+            TargetRect(s.a.camW,s.a.camH,out float x,out float y,out float w,out float h);
+            Cell(x-4,y-4,w+8,h+8,Dim);
+            for(int i=0;i<4;i++)
+            {
+                float u=(i&1)==0?x-3:x+w+3,v=i<2?y-3:y+h+3,du=(i&1)==0?18:-18,dv=i<2?18:-18;
+                Line(u,v,u+du,v,2.4f,Green);Line(u,v,u,v+dv,2.4f,Green);
+            }
+            float left=x+w+8,wide=718-left;
+            if(wide<150)return;
+            const float gap=3.75f,tall=(Roof-Floor-2*gap)/3;
+            Readout(left,Floor+2*(tall+gap),wide,tall,"HEADING",null,Digits(Round(s.a.heading)%360,3,0,false,true),3,Green);
+            Readout(left,Floor+tall+gap,wide,tall,"SPEED","km/h",Digits(Round(MathF.Max(0,s.a.kph))),3,Green);
+            Readout(left,Floor,wide,tall,"AGL","m",Digits(Round(MathF.Max(0,s.a.agl))),3,Green);
         }
 
         void Power(in MfdState s)

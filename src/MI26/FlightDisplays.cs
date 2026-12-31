@@ -44,6 +44,10 @@ namespace Mi26
         readonly MfdData data = new MfdData();
         const int Detail = 3;                                // drawn pixels per contract pixel (192 x 256)
         PagePress press;
+        // A selected target appears on the navigation display of either pilot's side that has one. The position data stay below it.
+        readonly TargetWindow target = new TargetWindow();
+        int job = -1, feedWidth, feedHeight;
+        bool framed, ordered;
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
         readonly HashSet<Rigidbody> seenRb = new HashSet<Rigidbody>();
         public bool LeftOnline => condition == null || condition.LeftOnline;
@@ -131,7 +135,8 @@ namespace Mi26
         void Update()
         {
             if (!aircraft) return;
-            press?.Collect();
+            if (press != null && press.Collect() && job >= 0 && screens[job].page == "ND") framed = ordered;
+            Watch();
             if (Time.unscaledTime < next || (press != null && !press.Ready) || !GameManager.GetLocalAircraft(out var local) ||
                 local != aircraft || CameraStateManager.cameraMode != CameraMode.cockpit) return;
             if ((screens == null || BoundCount < Wanted) && Time.unscaledTime >= nextRetry)
@@ -165,6 +170,19 @@ namespace Mi26
                 cursor = 1 % n;
             }
             catch (Exception e) { CargoLog.Error("FlightDisplays.Update", e); enabled = false; }
+        }
+
+        // The game's own picture of the selected target, laid into the page once its frame is drawn.
+        void Watch()
+        {
+            var nd = screens == null ? null : Array.Find(screens, s => s != null && s.page == "ND");
+            if (nd == null || !nd.material) return;
+            bool seen = CameraStateManager.cameraMode == CameraMode.cockpit && GameManager.GetLocalAircraft(out var local) && local == aircraft;
+            var feed = seen && (nd.id.StartsWith("R") ? RightOnline : LeftOnline) ? target.Feed(aircraft) : null;
+            feedWidth = feed ? feed.width : 0;
+            feedHeight = feed ? feed.height : 0;
+            if (feed && framed) target.Show(nd.material, nd.texture, feed, InstrumentPanel.TargetPixels(feedWidth, feedHeight, nd.texture.width));
+            else target.Hide(nd.material, nd.texture);
         }
 
         // ---- live sample ------------------------------------------------------------------------------------------
@@ -322,6 +340,12 @@ namespace Mi26
             bool online = s.id != null && s.id.StartsWith("R") ? RightOnline : LeftOnline;
             if (index == 0) data.Nvg = mode == Mi26Cockpit.LightMode.Nvg;
             string page = s.page;
+            job = index;
+            if (page == "ND")
+            {
+                ordered = online && feedWidth > 0;
+                if (ordered) { page = target.Landing ? "LANDING" : "TARGET"; data.CamW = feedWidth; data.CamH = feedHeight; }
+            }
             press.Start(s.texture, online ? p => p.Page(page, data, index) : Dark);
         }
 
@@ -339,6 +363,7 @@ namespace Mi26
 
         void OnDestroy()
         {
+            target.Release();
             if (screens == null) return;
             foreach (var s in screens) { if (s?.texture) Destroy(s.texture); if (s?.material) Destroy(s.material); }
         }
@@ -347,6 +372,7 @@ namespace Mi26
     // Snapshot of everything the pages show. Conventions: PitchDeg nose-up +, BankDeg right-wing-down +, headings true deg.
     public sealed class MfdData
     {
+        public int CamW, CamH;                               // size of the target picture on the navigation display
         public sealed class Engine { public bool Ok; public float PowerPct, N1Pct, EgtC, TorquePct; }
         public sealed class Station { public int Number; public string Label; public int Ammo, Full; }
         public struct Leaf { public string Side; public float Travel; public bool Lost; }

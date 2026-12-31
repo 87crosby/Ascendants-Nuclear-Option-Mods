@@ -45,7 +45,14 @@ namespace Ka52
         static readonly Action<InstrumentPanel> Dark=p=>p.Blank();
         static readonly string[] Names=InstrumentPanel.Keys;
         // Seconds a page may wait for its next drawing, attitude first.
-        static readonly float[] Patience={.066f,.1f,.15f,.1f,.25f,.25f};
+        static readonly float[] Patience={.066f,.1f,.15f,.1f,.25f,.25f,.15f};
+        // A selected target appears on the second display, beside the attitude. A page key there takes the display back.
+        const int TargetSlot=1,TargetPage=6;
+        readonly TargetWindow target=new TargetWindow();
+        int feedWidth,feedHeight,job=-1;
+        bool dismissed,framed,ordered;
+        bool Watching=>feedWidth>0 && !dismissed;
+        int Shown(int slot)=>slot==TargetSlot && Watching?TargetPage:pages[slot];
         int urgent=-1;
         float next;
         public bool LeftOnline => condition != null && condition.LeftOnline;
@@ -58,7 +65,12 @@ namespace Ka52
             GameManager.GetLocalAircraft(out var local) && local==aircraft;
         void Update()
         {
-            if (!LocalCockpit()) { selecting=false; return; }
+            if (!LocalCockpit())
+            {
+                selecting=false;
+                if(materials!=null) target.Hide(materials[TargetSlot],screens[TargetSlot]);
+                return;
+            }
             if (condition==null)
             {
                 var parts=aircraft.GetAllParts();
@@ -77,7 +89,8 @@ namespace Ka52
                 gameObject.AddComponent<DisplayControls>().owner=this;
             }
             ReadKeys();
-            press.Collect();
+            if(press.Collect() && job==TargetSlot) framed=ordered;
+            Watch();
             if(!press.Ready || (Time.unscaledTime<next && urgent<0)) return;
             next=Time.unscaledTime+.016f;
             Sample();
@@ -90,7 +103,7 @@ namespace Ka52
                 float worst=1;
                 for(int i=0;i<4;i++)
                 {
-                    float late=(Time.unscaledTime-drawn[i])/(Powered(i)?Patience[pages[i]]:.5f);
+                    float late=(Time.unscaledTime-drawn[i])/(Powered(i)?Patience[Shown(i)]:.5f);
                     if(late>=worst) { worst=late; slot=i; }
                 }
                 if(slot<0) return;
@@ -99,7 +112,22 @@ namespace Ka52
             Annunciation=condition.Count==0 ? "" : condition.Legend(0);
             Letters.Light(lettering,LeftOnline);
             drawn[slot]=Time.unscaledTime;
+            job=slot;
+            if(slot==TargetSlot) ordered=Powered(slot) && Watching;
             press.Start(screens[slot],Powered(slot)?Page(slot):Dark);
+        }
+
+        // The game's own picture of the selected target, laid into the page once its frame is drawn.
+        void Watch()
+        {
+            bool before=Watching;
+            var feed=Powered(TargetSlot)?target.Feed(aircraft):null;
+            if(!feed) dismissed=false;
+            feedWidth=feed?feed.width:0;
+            feedHeight=feed?feed.height:0;
+            if(Watching!=before) Hurry(TargetSlot);
+            if(Watching && framed) target.Show(materials[TargetSlot],screens[TargetSlot],feed,InstrumentPanel.TargetPixels(feedWidth,feedHeight,W));
+            else target.Hide(materials[TargetSlot],screens[TargetSlot]);
         }
 
         void Light(Material m)
@@ -133,8 +161,8 @@ namespace Ka52
             var gear=aircraft.gearState;
             var s=new MfdState
             {
-                a=new Readings { zones=zones, camW=4, camH=3, tail=0 },
-                page=pages[slot],slot=slot,head=head,now=Time.time,
+                a=new Readings { zones=zones, camW=feedWidth, camH=feedHeight, tail=0 },
+                page=Shown(slot),landing=target.Landing,slot=slot,head=head,now=Time.time,
                 right=over.x,forward=over.z,speedOverGround=new Vector2(over.x,over.z).magnitude*3.6f,
                 track=Mathf.Repeat(Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg,360f),
                 gear=gear==LandingGear.GearState.LockedExtended?"DOWN":gear==LandingGear.GearState.LockedRetracted?"UP":
@@ -164,6 +192,7 @@ namespace Ka52
 
         void OnDestroy()
         {
+            target.Release();
             if(screens==null) return;
             foreach(var tex in screens) if(tex) Destroy(tex);
             foreach(var mat in materials) if(mat) Destroy(mat);
@@ -177,7 +206,7 @@ namespace Ka52
         {
             if(!Powered(slot) || !faces[slot] || key<0 || key>7) return false;
             focus=slot;
-            if(key<6) pages[slot]=key;
+            if(key<6) { pages[slot]=key; if(slot==TargetSlot) dismissed=feedWidth>0; }
             else
             {
                 InstrumentBrightness=Mathf.Clamp(InstrumentBrightness+(key==6?-.15f:.15f),.25f,1f);
@@ -298,13 +327,13 @@ namespace Ka52
             {
                 float b=InstrumentBrightness;
                 GUI.color=new Color(b,b,b,1);
-                GUI.DrawTexture(ZoomBox(),screens[focus]);
+                GUI.DrawTexture(ZoomBox(),materials[focus].mainTexture);
             }
             float x=cursor.x,y=Screen.height-cursor.y;
             GUI.color=hot<0?Color.white:Lit;
             GUI.DrawTexture(new Rect(x-8,y-1,16,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x-1,y-8,2,16),Texture2D.whiteTexture);
-            string hint="MFD "+(focus+1)+"   "+(Powered(focus)?Names[pages[focus]]:"OFF")+"    |    Left/Right  display    Up/Down  zoom    1-8  key    Enter/MMB  select";
+            string hint="MFD "+(focus+1)+"   "+(!Powered(focus)?"OFF":Shown(focus)==TargetPage?"TGT":Names[pages[focus]])+"    |    Left/Right  display    Up/Down  zoom    1-8  key    Enter/MMB  select";
             if(hot>=0) hint+="    |    "+(hot/8+1)+"  "+Names[hot%8];
             var bar=new Rect((Screen.width-720)*.5f,Screen.height-46,720,30);
             GUI.color=new Color(0,.004f,.002f,.9f);

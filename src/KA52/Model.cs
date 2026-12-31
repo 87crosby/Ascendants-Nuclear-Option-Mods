@@ -245,8 +245,15 @@ namespace Ka52
                 var anchor = frame.ColliderOwner(owner);
                 int n = r.ReadInt32(), ni = r.ReadInt32();
                 var points = new Vector3[n]; var tris = new int[ni];
-                for (int j = 0; j < n; j++) points[j] = anchor.InverseTransformPoint(frame.World(Vector(r)));
+                var plan = new Vector2[n];
+                for (int j = 0; j < n; j++)
+                {
+                    var position = Vector(r);
+                    plan[j] = new Vector2(position.x, position.z);
+                    points[j] = anchor.InverseTransformPoint(frame.World(position));
+                }
                 for (int j = 0; j < ni; j++) tris[j] = r.ReadInt32();
+                frame.panel.Add(anchor.name, plan, tris);
                 var mesh = new Mesh { name = "KA52_Collision_" + shape };
                 mesh.vertices = points; mesh.triangles = tris; mesh.RecalculateBounds();
                 var collider = anchor.GetComponents<MeshCollider>().FirstOrDefault(c => !c.isTrigger && !owned.Contains(c)) ??

@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 namespace Z19
 {
     // Both are optional. Loading after them lets the weapon menus see their mounts (StoreCatalog).
-    [BepInPlugin("local.z19.aircraft", "Z-19", "0.1.0")]
+    [BepInPlugin("local.z19.aircraft", "Z-19", "0.1.1")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
@@ -129,7 +129,7 @@ namespace Z19
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("Z19 0.1.0 registered. Fixed gear, four pylons, own map icon " + (Definition.mapIcon != Donor.mapIcon ? "loaded." : "missing."));
+                Instance.Logger.LogInfo("Z19 0.1.1 registered. Fixed gear, four pylons, own map icon " + (Definition.mapIcon != Donor.mapIcon ? "loaded." : "missing."));
             }
             catch (Exception ex)
             {
