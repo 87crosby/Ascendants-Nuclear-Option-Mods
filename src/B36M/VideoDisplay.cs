@@ -34,6 +34,17 @@ namespace B36M
             // its player-required Update during the pre-ownership spawn frame.
             optics.enabled=false;
             viewer.chin=optics.GetComponentInParent<UnitPart>(true);
+            // The donor places of the target camera lie inside this hull. Under the nose and under the tail the view is clear.
+            void Mount(string field,Vector3 point)
+            {
+                var node=new GameObject("B36M_"+field).transform;
+                node.SetParent(a.transform,false);
+                node.localPosition=point;
+                node.localEulerAngles=field=="camMountRear"?new Vector3(0,180,0):Vector3.zero;
+                Fields.Set(optics,field,node);
+            }
+            Mount("camMountForward",new Vector3(0,-2.3f,19f));
+            Mount("camMountRear",new Vector3(0,.15f,-26f));
             // Position the landing view outside the new nose skin.
             var spot=Fields.Get<Transform>(optics,"camMountLanding");
             spot.SetPositionAndRotation(a.transform.TransformPoint(new Vector3(0,-1.99f,19.64f)),
