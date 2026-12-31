@@ -22,7 +22,7 @@ namespace HC74Runtime
         // ======================================================================================================
         public const string PluginGuid = "hc74.runtime";        // runtime.assembly.BepInPlugin.GUID
         public const string PluginName = "HC74.Runtime";        // assembly name (runtime.assembly.name)
-        public const string PluginVersion = "0.7.1";            // game 0.35 (cargo holds by size and weight), Q-4D drones over the rear ramp
+        public const string PluginVersion = "0.7.2";            // game 0.35 (cargo holds by size and weight), Q-4D drones over the rear ramp
         public const string HarmonyId = "hc74.runtime";         // runtime.assembly.harmony_id
         public const string DefinitionKey = HC74Names.DefinitionKey; // runtime.assembly.gate: UnitDefinition.jsonKey == "HC74"
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

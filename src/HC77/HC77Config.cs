@@ -22,7 +22,7 @@ namespace HC77Runtime
         // ======================================================================================================
         public const string PluginGuid = "hc77.runtime";        // runtime.assembly.BepInPlugin.GUID
         public const string PluginName = "HC77.Runtime";        // assembly name (runtime.assembly.name)
-        public const string PluginVersion = "0.5.2";            // runtime release (not in design.json)
+        public const string PluginVersion = "0.5.3";            // runtime release (not in design.json)
         public const string HarmonyId = "hc77.runtime";         // runtime.assembly.harmony_id
         public const string DefinitionKey = HC77Names.DefinitionKey; // runtime.assembly.gate: UnitDefinition.jsonKey == "HC77"
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

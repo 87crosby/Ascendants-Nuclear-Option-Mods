@@ -13,7 +13,7 @@ using UnityEngine;
 namespace MIG31.Runtime
 {
     // IntakeLanding091 retains the 0.1.59 aircraft bundle.
-    [BepInPlugin("mig31bm.runtime","MiG-31BM systems","0.2.1")]
+    [BepInPlugin("mig31bm.runtime","MiG-31BM systems","0.2.2")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -32,7 +32,7 @@ namespace MIG31.Runtime
             Joints035.Install(harmony, "MIG31BM"); Joints035.Passes(128, "MIG31BM");
             Fix035.Install(harmony, Logger);
             harmony.PatchAll(typeof(Plugin).Assembly);
-            Log.LogInfo("MiG-31BM runtime 0.2.1 with auxiliary flight display, AI landing assist, spinning engine rotors, contact exclusions at "+AttachedContactExclusions.Margin.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+" m.");
+            Log.LogInfo("MiG-31BM runtime 0.2.2 with auxiliary flight display, AI landing assist, spinning engine rotors, contact exclusions at "+AttachedContactExclusions.Margin.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+" m.");
         }
         void OnEnable(){HudCombiner.Enable(this);}
         void OnDisable(){HudCombiner.Disable(this);}

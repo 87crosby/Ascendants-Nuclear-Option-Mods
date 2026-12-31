@@ -11,7 +11,7 @@ namespace SU34Runtime
         // ---- identity (RUNTIME.md section 3) ----
         public const string PluginGuid = "su34.runtime";
         public const string PluginName = "SU34.Runtime";
-        public const string PluginVersion = "0.2.1";
+        public const string PluginVersion = "0.2.2";
         public const string HarmonyId = "su34.runtime";
         public const string DefinitionKey = SU34Names.DefinitionKey;
         /// <summary>Hard dependency (RUNTIME.md feature 1; skill runtime-companion.md "Plugin shape").</summary>

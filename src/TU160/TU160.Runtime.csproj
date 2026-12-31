@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TU160.Runtime</AssemblyName>
     <RootNamespace>TU160Runtime</RootNamespace>
-    <Version>0.8.1</Version>
+    <Version>0.8.2</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic>
     <DebugType>none</DebugType>
@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="Joints035.cs" /><Compile Include="Fix035.cs" /><Compile Include="Fix035.g.cs" />
     <Compile Include="TU160Runtime.cs" />
+    <Compile Include="TargetCameraPlaces.cs" />
     <Compile Include="TU160Instruments.cs" />
     <Compile Include="TU160Screens.cs" />
     <Compile Include="TU160ScreenPages.cs" />

@@ -16,7 +16,7 @@ namespace OA190Runtime
         // ======================================================================================================
         public const string PluginGuid = "oa190.runtime";
         public const string PluginName = "OA190.Runtime";
-        public const string PluginVersion = "0.2.0";            // 0.1.12 gear sequence and cosmetic effect placement
+        public const string PluginVersion = "0.2.1";            // 0.1.12 gear sequence and cosmetic effect placement
         public const string HarmonyId = "oa190.runtime";
         public const string DefinitionKey = OA190Names.DefinitionKey;
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

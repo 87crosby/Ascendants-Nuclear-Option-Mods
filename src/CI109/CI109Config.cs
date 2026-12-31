@@ -16,7 +16,7 @@ namespace CI109Runtime
         // ======================================================================================================
         public const string PluginGuid = "ci109.runtime";
         public const string PluginName = "CI109.Runtime";
-        public const string PluginVersion = "0.2.0";            // runtime release (not in design.json); b2: 0.1.1 (L55); b3: 0.1.2 (L64/L65); b4: 0.1.3 (L70/L71); b5: 0.1.4 (L79/L80); 0.2.0: 0.1.5 (L85/L89); 0.1.10: 0.1.6 (L91 exhaust flames); 0.1.11: 0.1.7 (L92 functional cockpit dials); 0.1.12: 0.2.0 (L93 muted exhaust flames + spawn-menu preview guard)
+        public const string PluginVersion = "0.2.1";            // runtime release (not in design.json); b2: 0.1.1 (L55); b3: 0.1.2 (L64/L65); b4: 0.1.3 (L70/L71); b5: 0.1.4 (L79/L80); 0.2.0: 0.1.5 (L85/L89); 0.1.10: 0.1.6 (L91 exhaust flames); 0.1.11: 0.1.7 (L92 functional cockpit dials); 0.1.12: 0.2.0 (L93 muted exhaust flames + spawn-menu preview guard)
         public const string HarmonyId = "ci109.runtime";
         public const string DefinitionKey = CI109Names.DefinitionKey;
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"
