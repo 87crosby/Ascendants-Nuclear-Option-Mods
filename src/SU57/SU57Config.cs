@@ -14,7 +14,7 @@ namespace SU57Runtime
         public const string PluginGuid = "su57.runtime";
         public const string PluginName = "SU57.Runtime";
         /// <summary>Su-57 runtime release 0.1.9 with reduced rear-view afterburner glare.</summary>
-        public const string PluginVersion = "0.2.0";
+        public const string PluginVersion = "0.2.1";
         public const string HarmonyId = "su57.runtime";
         public const string DefinitionKey = SU57Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion>
-    <AssemblyName>Z11.Runtime</AssemblyName><Version>0.1.0</Version>
+    <AssemblyName>Z11.Runtime</AssemblyName><Version>0.1.1</Version>
     <GameRoot Condition="'$(GameRoot)' == ''">A:\SteamLibrary\steamapps\common\Nuclear Option</GameRoot>
     <Managed>$(GameRoot)\NuclearOption_Data\Managed</Managed>
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>

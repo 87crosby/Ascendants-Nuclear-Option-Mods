@@ -569,7 +569,9 @@ namespace Z9
                     var turn = mount.localRotation;
                     bool landing = name == "camMountLanding";
                     mount.SetParent(landing ? parts["cockpit_F"].transform : ball.transform,false);
-                    mount.position = World(landing ? new Vector3(0f,.33f,2.10f) : Dims.Chin);
+                    // The hull hides everything astern of the nose, so the rear view starts under the tail boom.
+                    mount.position = World(landing ? new Vector3(0f,.33f,2.10f) : 
+                        name == "camMountRear" ? new Vector3(0f,.75f,-5.8f) : Dims.Chin);
                     mount.localRotation = turn;
                 }
             }

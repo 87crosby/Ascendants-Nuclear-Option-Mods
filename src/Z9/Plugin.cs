@@ -15,7 +15,7 @@ namespace Z9
     [BepInPlugin("local.z9.aircraft", "Z-9WA", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.1.0";
+        internal const string Version = "0.1.1";
         internal static Plugin Instance;
         internal static AircraftDefinition Definition;
         internal static AircraftDefinition Donor;

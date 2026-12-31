@@ -58,15 +58,15 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's Su-34](src/SU34) | 0.2.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU34-v0.2.2) |
 | [Ascendant's Su-35S](src/SU35) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU35-v0.2.1) |
 | [Ascendant's Su-47 Berkut](src/SU47) | 0.2.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU47-v0.2.1) |
-| [Ascendant's Su-57](src/SU57) | 0.2.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU57-v0.2.0) |
+| [Ascendant's Su-57](src/SU57) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU57-v0.2.1) |
 | [Ascendant's Tu-160](src/TU160) | 0.8.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TU160-v0.8.2) |
 | [Ascendant's Tu-95](src/TU95) | 0.2.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TU95-v0.2.1) |
 | [Ascendant's XB-70M](src/XB70M) | 0.3.0 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XB70M-v0.3.0) |
 | [Ascendant's Y-20](src/Y20) | 0.2.3 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Y20-v0.2.3) |
 | [Ascendant's YF-23 Black Widow II](src/YF23) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/YF23-v0.1.1) |
 | [Ascendant's Z-10 Thunderbolt](src/Z10) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z10-v0.1.0) |
-| [Ascendant's Z-11WB](src/Z11) | 0.1.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z11-v0.1.0) |
+| [Ascendant's Z-11WB](src/Z11) | 0.1.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z11-v0.1.1) |
 | [Ascendant's Z-19 Black Whirlwind](src/Z19) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z19-v0.1.0) |
 | [Ascendant's Z-20T](src/Z20) | 0.1.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z20-v0.1.0) |
 | [Ascendant's Z-21](src/Z21) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z21-v0.1.0) |
-| [Ascendant's Z-9WA](src/Z9) | 0.1.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z9-v0.1.0) |
+| [Ascendant's Z-9WA](src/Z9) | 0.1.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Z9-v0.1.1) |

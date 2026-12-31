@@ -141,20 +141,29 @@ namespace SU57Runtime
                 catch (Exception ex) { SU57Log.Warn("Could not blank the old page labels: " + ex.Message); }
             }
             BindDamage();
-            foreach (var e in aircraft.engines) if (e != null) engines.Add(e);
-            // Keep the left and right readouts on their physical sides even if native discovery order changes.
-            if (engines.Count == 2 && engines[0].transform && engines[1].transform &&
-                a.transform.InverseTransformPoint(engines[0].transform.position).x > a.transform.InverseTransformPoint(engines[1].transform.position).x)
-            {
-                var tmp = engines[0]; engines[0] = engines[1]; engines[1] = tmp;
-            }
+            BindEngines();
+            SU57Log.Info("cockpit: " + dials.Count + " of " + SU57CockpitData.DialId.Length + " standby dials, " + screens.Count + " of " + SU57CockpitData.PageRow.Length +
+                " pages bound (material " + (screens.Count > 0 ? (litFrom ?? "unlit") : "-") + ", art " + SU57CockpitData.ArtSha256.Substring(0, 8) + ").");
+        }
+
+        // Turbojet.Awake registers on engineStates; the aircraft's engines list stays empty for jets. The two can register in either
+        // order, so the readouts are put on their physical sides here. Repeated from Update until both are there.
+        void BindEngines()
+        {
+            if (engines.Count > 0 || aircraft.engineStates == null || aircraft.engineStates.Count < 2) return;
+            var first = aircraft.engineStates[0] as Turbojet;
+            var second = aircraft.engineStates[1] as Turbojet;
+            if (!first || !second) return;
+            float x0 = aircraft.transform.InverseTransformPoint(first.transform.position).x;
+            float x1 = aircraft.transform.InverseTransformPoint(second.transform.position).x;
+            engines.Add(x0 <= x1 ? first : second);
+            engines.Add(x0 <= x1 ? second : first);
             for (int i = 0; i < engines.Count; i++)
             {
                 int k = i; Action h = () => { if (k == 0) data.EngFailL = true; else if (k == 1) data.EngFailR = true; };
                 engines[i].OnEngineDisable += h; failHandlers.Add(h);
             }
-            SU57Log.Info("cockpit: " + dials.Count + " of " + SU57CockpitData.DialId.Length + " standby dials, " + screens.Count + " of " + SU57CockpitData.PageRow.Length +
-                " pages bound (material " + (screens.Count > 0 ? (litFrom ?? "unlit") : "-") + ", art " + SU57CockpitData.ArtSha256.Substring(0, 8) + ").");
+            SU57Log.Info("cockpit: both engine readouts bound, left to right.");
         }
 
         void BindDamage()
@@ -369,6 +378,7 @@ namespace SU57Runtime
             try
             {
                 bool dead = Dead();
+                if (engines.Count == 0) BindEngines();
                 Read(dead);
                 if (!dialsFailed)
                     try { UpdateDials(dead); }
