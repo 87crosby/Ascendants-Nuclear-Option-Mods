@@ -44,7 +44,7 @@ namespace SU47
                 node.rotation=old?old.rotation:a.transform.rotation;
                 Fields.Set(optics,field,node);
             }
-            Mount("camMountForward", Flight.Point(0,3.05f,-1.02f));
+            Mount("camMountForward", Flight.Point(0,1.2f,-1.1f));
             Mount("camMountRear", Flight.Point(0,20.21f,-.94f));
             // Position the landing view outside the new nose skin.
             var spot=new GameObject("SU47_LandingView").transform;

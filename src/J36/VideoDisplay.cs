@@ -45,7 +45,7 @@ namespace J36
                 node.rotation=old?old.rotation:a.transform.rotation;
                 Fields.Set(optics,field,node);
             }
-            Mount("camMountForward", new Vector3(0,-1.27f,11.44f));
+            Mount("camMountForward", new Vector3(0,-1.3f,13.5f));
             Mount("camMountRear", new Vector3(0,-1.27f,-6.54f));
             // Position the landing view outside the new nose skin.
             var spot=new GameObject("J36_LandingView").transform;
