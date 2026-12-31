@@ -15,15 +15,15 @@
 //     flow share (TU95CockpitLogic derivations), turbine power ratio; fuel groups from Aircraft.GetFuelTanks() mapped by part KEY
 //     (TU95Names.FuelGroupOf, generated from design.json); gear state; bay doors (Hardpoint.bayDoors, native openAmount) and bay rounds
 //     (weapons under the bay hardpoints); the nav target = the first unit of the game's target list (WeaponManager.GetTargetList()).
-// Materials (skill cockpit-displays.md "Lit materials"): ONE shared page material for all 6 pages: a runtime copy of a bundle material
-// whose shaderKeywords are EXACTLY the native tac-screen set {_EMISSION, _SPECULARHIGHLIGHTS_OFF} (the live tac-screen material itself is
-// skipped: its maps are the tac render texture), keywords re-assigned explicitly after the copy, base black, emission = the colour atlas
-// x [Screens] Emission (static 0.75, PB-264). Opaque: page quads never overlap (TU95ScreenLayout). Fallback (no such material, or
-// [Screens] Material = Unlit): Sprites/Default, then UI/Default (always-included built-in shaders), alpha-blended, same atlas.
+// Materials (skill cockpit-displays.md "Lit materials"): every page has its own copy of a bundle material whose shaderKeywords are EXACTLY
+// the native tac-screen set {_EMISSION, _SPECULARHIGHLIGHTS_OFF} (the live tac-screen material itself is skipped: its maps are the tac
+// render texture), keywords re-assigned explicitly after the copy, base black, emission = the page picture x [Screens] Emission (static
+// 0.75, PB-264). Pictures: TU95FlightDisplay (green phosphor on black). Fallback (no such material, or [Screens] Material = Unlit):
+// Sprites/Default, then UI/Default (always-included built-in shaders), same picture.
 // Updates: a 20 Hz tick, only while the cockpit set is drawn (any bound renderer enabled: Aircraft.SetCockpitRenderers) and the cockpit
 // part lives; dials every tick (an ADI rebuilt only when pitch / roll changed by >= 0.05 deg), PFD pages every 2nd tick (10 Hz), one
-// other page per tick round-robin (ND x 2, ENGINE, SYS: 5 Hz each; TU95CockpitLogic.NextOther); a page mesh is rebuilt only when its
-// grid changed. No per-frame allocation after bind. A dead cockpit (detached, disabled, ejected) blanks the pages and parks the needles.
+// other page per tick round-robin (ND x 2, ENGINE, SYS: 5 Hz each; TU95CockpitLogic.NextOther); one picture
+// costs about 0.1 ms. No per-frame allocation after bind. A dead cockpit (detached, disabled, ejected) blanks the pages and parks the needles.
 // Failure isolation: a page / data failure blanks the pages only (art quads restored), a dial failure parks the needles only; nothing
 // throws into game code; each logged once.
 // Switches: [Features] CockpitInstruments (default on), [Screens] Material / Emission, [Debug] LogInstruments.
@@ -82,12 +82,12 @@ namespace TU95Runtime
         sealed class Screen
         {
             public string id; public int kind, owner; public MeshFilter filter; public MeshRenderer renderer; public Mesh original, live;
-            public Material originalMat; public Vector3 centre, right, up; public float w, h; public bool flip;
-            public TU95ScreenGrid grid, last; public bool everBuilt; public int quads;
+            public Material originalMat, material; public Vector3 centre, right, up; public float w, h; public bool flip, everBuilt; public int updates;
+            public TU95FlightDisplay canvas; public Texture2D texture;
         }
 
         const float TickSeconds = .05f, LogSeconds = 10f, BayCountSeconds = 1f;
-        static Texture2D atlas; static Material litMat, unlitMat; static string litFrom; static bool atlasFailed;
+        static Material litMat, unlitMat; static string litFrom;
         static readonly AccessTools.FieldRef<BayDoor, float> DoorOpen = TU95Reflect.Field<BayDoor, float>("openAmount");
 
         Aircraft aircraft; UnitPart cockpitPart;
@@ -107,10 +107,6 @@ namespace TU95Runtime
         readonly float[] engPower = new float[TU95ScreenData.Engines];
         float nextTick, nextLog, nextBayCount, gMax; int otherCursor, ticks; bool wasDead, screensFailed, dialsFailed;
         // per-frame work buffers (no allocation after bind)
-        readonly float[] qxy = new float[TU95ScreenLayout.MaxVerts * 2], quv = new float[TU95ScreenLayout.MaxVerts * 2];
-        readonly int[] qidx = new int[TU95ScreenLayout.MaxIndices];
-        readonly Vector3[] sv = new Vector3[TU95ScreenLayout.MaxVerts], sn = new Vector3[TU95ScreenLayout.MaxVerts];
-        readonly Vector2[] suv = new Vector2[TU95ScreenLayout.MaxVerts];
         Vector3[] av; Vector2[] auv; Vector3[] an; Vector4[] at;
         readonly Stopwatch watch = new Stopwatch(); double costMs, peakMs; int costTicks;
 
@@ -246,8 +242,7 @@ namespace TU95Runtime
                 if (!names.TryGetValue(TU95CockpitData.PageRow[i], out var t)) { TU95Log.Warn("cockpit page " + id + ": row " + TU95CockpitData.PageRow[i] + " missing; dark."); continue; }
                 var f = t.GetComponent<MeshFilter>(); var r = t.GetComponent<MeshRenderer>();
                 if (!f || !r || !f.sharedMesh || !f.sharedMesh.isReadable) { TU95Log.Warn("cockpit page " + id + ": no readable content quad; dark."); continue; }
-                var s = new Screen { id = id, kind = kind, owner = TU95CockpitData.PageOwner[i], filter = f, renderer = r, original = f.sharedMesh, originalMat = r.sharedMaterial,
-                    grid = TU95ScreenPages.NewGrid(kind), last = TU95ScreenPages.NewGrid(kind) };
+                var s = new Screen { id = id, kind = kind, owner = TU95CockpitData.PageOwner[i], filter = f, renderer = r, original = f.sharedMesh, originalMat = r.sharedMaterial };
                 if (!Face(s.original, out s.centre, out s.right, out s.up, out s.w, out s.h, out s.flip))
                 { TU95Log.Warn("cockpit page " + id + ": content quad has no uv 0..1 corners; dark."); continue; }
                 float dw = Mathf.Abs(s.w * 1000f - TU95CockpitData.PageWidthMm[i]), dh = Mathf.Abs(s.h * 1000f - TU95CockpitData.PageHeightMm[i]);
@@ -262,16 +257,34 @@ namespace TU95Runtime
             if (!mat) { screens.Clear(); screenKinds = new int[0]; TU95Log.Error("cockpit pages: no usable material (lit copy, Sprites/Default, UI/Default); pages stay dark."); return; }
             foreach (var s in screens)
             {
-                s.live = new Mesh { name = s.id + "_TU95Page" }; s.live.MarkDynamic();
-                s.live.bounds = new Bounds(s.centre, new Vector3(Mathf.Abs(s.right.x) * s.w + Mathf.Abs(s.up.x) * s.h, Mathf.Abs(s.right.y) * s.w + Mathf.Abs(s.up.y) * s.h, Mathf.Abs(s.right.z) * s.w + Mathf.Abs(s.up.z) * s.h) + Vector3.one * .01f);
-                s.filter.sharedMesh = s.live; s.renderer.sharedMaterial = mat;   // ONE shared page material for all pages
+                Page(s, mat);
                 s.renderer.shadowCastingMode = ShadowCastingMode.Off; s.renderer.receiveShadows = false;
                 gate.Add(s.renderer);
             }
         }
 
+        /// <summary>Own quad over the art's face with the picture upright, own material and own texture.</summary>
+        static void Page(Screen s, Material template)
+        {
+            var x = s.right * (s.w * .5f); var y = s.up * (s.h * .5f);
+            var normal = Vector3.Cross(s.up, s.right).normalized; if (s.flip) normal = -normal;
+            s.live = new Mesh { name = s.id + "_TU95Page" };
+            s.live.vertices = new[] { s.centre - x - y, s.centre - x + y, s.centre + x + y, s.centre + x - y };
+            s.live.normals = new[] { normal, normal, normal, normal };
+            s.live.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+            s.live.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            s.live.triangles = s.flip ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 };
+            s.live.RecalculateBounds();
+            s.canvas = new TU95FlightDisplay(s.kind);
+            s.texture = new Texture2D(s.canvas.Width, s.canvas.Height, TextureFormat.RGBA32, false, false)
+            { name = "TU95_" + s.id, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            s.material = new Material(template) { name = "TU95_Display_" + s.id };
+            foreach (var p in new[] { "_BaseMap", "_MainTex", "_EmissionMap" }) if (s.material.HasProperty(p)) s.material.SetTexture(p, s.texture);
+            s.filter.sharedMesh = s.live; s.renderer.sharedMaterial = s.material;
+        }
+
         /// <summary>Face frame of a flat quad whose uv covers 0..1: origin at uv (0,0), right = +u edge, up = +v edge (renderer-local).
-        /// flip = the art's front-face winding is opposite to the page quads' (bottom-left, top-left, top-right).</summary>
+        /// flip = the art's front-face winding is opposite to the page quad's (bottom-left, top-left, top-right).</summary>
         static bool Face(Mesh m, out Vector3 centre, out Vector3 right, out Vector3 up, out float w, out float h, out bool flip)
         {
             centre = right = up = Vector3.zero; w = h = 0f; flip = false;
@@ -298,7 +311,6 @@ namespace TU95Runtime
 
         static Material PageMaterial(Transform own)
         {
-            if (!EnsureAtlas()) return null;
             bool wantLit = !string.Equals(TU95CockpitConfig.MaterialMode?.Value, "Unlit", StringComparison.OrdinalIgnoreCase);
             if (wantLit && litMat) return litMat;
             if (!wantLit && unlitMat) return unlitMat;
@@ -312,7 +324,7 @@ namespace TU95Runtime
             foreach (var name in new[] { "Sprites/Default", "UI/Default" })
             {
                 var sh = Shader.Find(name); if (!sh || !sh.isSupported) continue;
-                unlitMat = new Material(sh) { name = "TU95_ScreenPage_Unlit", mainTexture = atlas, color = Color.white, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                unlitMat = new Material(sh) { name = "TU95_ScreenPage_Unlit", color = Color.white, hideFlags = HideFlags.DontUnloadUnusedAsset };
                 if (unlitMat.HasProperty("_RendererColor")) unlitMat.SetColor("_RendererColor", Color.white);
                 if (unlitMat.HasProperty("_Flip")) unlitMat.SetVector("_Flip", Vector4.one);
                 unlitMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
@@ -337,7 +349,7 @@ namespace TU95Runtime
             if (!template) return null;
             var c = new Material(template) { name = "TU95_ScreenPage_Lit", hideFlags = HideFlags.DontUnloadUnusedAsset };
             foreach (var p in new[] { "_BaseMap", "_MainTex", "_EmissionMap" })
-                if (c.HasProperty(p)) { c.SetTexture(p, atlas); c.SetTextureScale(p, Vector2.one); c.SetTextureOffset(p, Vector2.zero); }
+                if (c.HasProperty(p)) { c.SetTexture(p, null); c.SetTextureScale(p, Vector2.one); c.SetTextureOffset(p, Vector2.zero); }
             foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_SpecGlossMap", "_OcclusionMap", "_ParallaxMap", "_DetailAlbedoMap", "_DetailNormalMap" })
                 if (c.HasProperty(p)) c.SetTexture(p, null);
             foreach (var p in new[] { "_BaseColor", "_Color" }) if (c.HasProperty(p)) c.SetColor(p, Color.black);
@@ -354,22 +366,6 @@ namespace TU95Runtime
             if (!m || !m.shader || !TU95CockpitLogic.IsNativeTacKeywordSet(m.shaderKeywords)) return false;
             // the live tac screen is skipped (its emission map is the tac render texture); a copy needs a plain textured template
             return !(m.mainTexture is RenderTexture) && !(m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") is RenderTexture);
-        }
-
-        static bool EnsureAtlas()
-        {
-            if (atlas) return true;
-            if (atlasFailed) return false;
-            try
-            {
-                var px = TU95ScreenFont.BuildAtlas();
-                atlas = new Texture2D(TU95ScreenFont.AtlasWidth, TU95ScreenFont.AtlasHeight, TextureFormat.RGBA32, true, false)
-                { name = "TU95_ScreenAtlas", filterMode = FilterMode.Trilinear, anisoLevel = 4, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontUnloadUnusedAsset };
-                atlas.SetPixelData(px, 0);
-                atlas.Apply(true, true);
-                return true;
-            }
-            catch (Exception e) { atlasFailed = true; TU95Log.Error("cockpit page atlas not built; pages stay dark: " + e); return false; }
         }
 
         // ------------------------------------------------------------------ update
@@ -444,9 +440,8 @@ namespace TU95Runtime
             d.FuelGroupsValid = tanks.Length > 0;
             d.FuelFlowKgH = flow.Update(Time.time, d.FuelKg);
             // engines: per disc RPM and torque ratio, turbine power, fuel flow share
-            float thr = 0f, max = 0f;
-            for (int i = 0; i < engines.Count; i++) if (engines[i] != null) { thr += engines[i].GetThrust(); max += engines[i].GetMaxThrust(); }
-            d.Throttle = max > 0f ? thr / max : 0f;
+            // The levers' setting: propeller engines report no thrust of their own, so a thrust ratio always read 0 here.
+            var levers = aircraft.GetInputs(); d.Throttle = levers != null ? Mathf.Clamp01(levers.throttle) : 0f;
             var prop = TU95AircraftController.Get(aircraft)?.Propulsion;
             for (int i = 0; i < TU95ScreenData.Engines; i++)
             {
@@ -544,22 +539,11 @@ namespace TU95Runtime
 
         void BuildScreen(Screen s)
         {
-            if (!s.live) return;
-            TU95ScreenPages.Draw(s.grid, s.kind, s.owner, data);
-            if (s.everBuilt && TU95CockpitLogic.SameGrid(s.grid, s.last)) return;
-            Array.Copy(s.grid.Ch, s.last.Ch, s.grid.Ch.Length); Array.Copy(s.grid.Col, s.last.Col, s.grid.Col.Length);
-            int q = TU95ScreenLayout.Build(s.grid, s.w, s.h, qxy, quv, qidx);
-            var normal = Vector3.Cross(s.right, s.up).normalized; if (s.flip) normal = -normal;
-            for (int k = 0; k < q * 4; k++)
-            {
-                sv[k] = s.centre + s.right * qxy[2 * k] + s.up * qxy[2 * k + 1];
-                suv[k] = new Vector2(quv[2 * k], quv[2 * k + 1]);
-                sn[k] = -normal;
-            }
-            if (s.flip) for (int k = 0; k < q * 6; k += 3) { int t = qidx[k + 1]; qidx[k + 1] = qidx[k + 2]; qidx[k + 2] = t; }
-            var m = s.live; var b = m.bounds; m.Clear(true);
-            if (q > 0) { m.SetVertices(sv, 0, q * 4); m.SetNormals(sn, 0, q * 4); m.SetUVs(0, suv, 0, q * 4); m.SetIndices(qidx, 0, q * 6, MeshTopology.Triangles, 0, false, 0); }
-            m.bounds = b; s.quads = q; s.everBuilt = true;
+            if (!s.texture) return;
+            s.canvas.Draw(s.kind, s.owner == 1, data);
+            s.texture.SetPixelData(s.canvas.Pixels, 0);
+            s.texture.Apply(false, false);
+            s.everBuilt = true; s.updates++;
         }
 
         // ------------------------------------------------------------------ failure, log, teardown
@@ -578,6 +562,8 @@ namespace TU95Runtime
                 if (s.filter && s.original && s.filter.sharedMesh == s.live) s.filter.sharedMesh = s.original;
                 if (s.renderer && s.originalMat) s.renderer.sharedMaterial = s.originalMat;
                 if (s.live) Destroy(s.live);
+                if (s.material) Destroy(s.material);
+                if (s.texture) Destroy(s.texture);
             }
         }
 
@@ -596,7 +582,7 @@ namespace TU95Runtime
             var ic = CultureInfo.InvariantCulture; var d = data;
             int n = Math.Max(1, costTicks);
             string q = "";
-            foreach (var s in screens) q += " " + s.id + "/" + s.quads + "q";
+            foreach (var s in screens) q += " " + s.id + "@" + s.updates;
             string dl = "";
             foreach (var x in dials) dl += " " + TU95CockpitData.DialId[x.i] + "=" + x.shown.ToString("0.##", ic) + (x.kind == 1 ? "/roll " + TU95InstrumentMath.Signed(x.lastRoll).ToString("0.#", ic) : "");
             string fg = "";

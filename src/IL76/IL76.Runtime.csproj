@@ -14,7 +14,7 @@
     <AssemblyName>IL76.Runtime</AssemblyName>
     <OutputPath>D:\IL76-work\build\runtime\</OutputPath>
     <RootNamespace>IL76Runtime</RootNamespace>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <AssemblyVersion>0.3.1.0</AssemblyVersion>
     <FileVersion>0.3.1.0</FileVersion>
     <InformationalVersion>0.3.1</InformationalVersion>

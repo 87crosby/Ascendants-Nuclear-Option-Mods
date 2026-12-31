@@ -15,7 +15,7 @@ namespace IL76Runtime
         public const string PluginGuid = "il76.runtime";
         public const string PluginName = "IL76.Runtime";
         /// <summary>0.2.0 adds live panel dials, engraved legends and green phosphor display pages.</summary>
-        public const string PluginVersion = "0.3.2";
+        public const string PluginVersion = "0.3.3";
         public const string HarmonyId = "il76.runtime";
         public const string DefinitionKey = IL76Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>
