@@ -18,7 +18,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's XL Hangar](src/XLHangar) | 2.0.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XLHangar-v2.0.1) |
 | [Ascendant's AH-64E Apache Guardian](src/AH64E) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH64E-v0.1.1) |
 | [Ascendant's An-225 Mriya](src/AN225) | 0.1.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AN225-v0.1.2) |
-| [Ascendant's B-1B Lancer](src/B1B) | 0.2.0 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B1B-v0.2.0) |
+| [Ascendant's B-1B Lancer](src/B1B) | 0.2.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B1B-v0.2.1) |
 | [Ascendant's B-21 Raider](src/B21) | 0.3.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B21-v0.3.1) |
 | [Ascendant's B-36M](src/B36M) | 0.4.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B36M-v0.4.2) |
 | [Ascendant's B-47M](src/B47M) | 0.4.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B47M-v0.4.2) |
@@ -56,7 +56,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's OA-190](src/OA190) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/OA190-v0.2.1) |
 | [Ascendant's PB-264](src/PB264) | 0.7.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/PB264-v0.7.1) |
 | [Ascendant's Su-34](src/SU34) | 0.2.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU34-v0.2.2) |
-| [Ascendant's Su-35S](src/SU35) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU35-v0.2.1) |
+| [Ascendant's Su-35S](src/SU35) | 0.2.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU35-v0.2.2) |
 | [Ascendant's Su-47 Berkut](src/SU47) | 0.2.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU47-v0.2.1) |
 | [Ascendant's Su-57](src/SU57) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU57-v0.2.1) |
 | [Ascendant's Tu-160](src/TU160) | 0.8.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TU160-v0.8.2) |

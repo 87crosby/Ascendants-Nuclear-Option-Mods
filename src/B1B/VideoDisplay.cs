@@ -11,7 +11,7 @@ namespace B1B
     public sealed class VideoDisplay : MonoBehaviour
     {
         // Aircraft frame, metres. The keel is .47 m below the axis at the chin (Design/CONTRACT.md: y = h, z = 24.4 - s).
-        static readonly Vector3 Chin=new Vector3(0,-.62f,22.2f), Turret=new Vector3(0,-.92f,21.4f);
+        static readonly Vector3 Chin=new Vector3(0,-.62f,22.2f), Turret=new Vector3(0,-.92f,21.4f),Astern=new Vector3(0,-.55f,-18.5f);
         const float Droop=14f,Field=42f,Beat=.083f;                 // degrees, degrees, seconds
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
         public TargetCam optics;
@@ -39,7 +39,7 @@ namespace B1B
             void Seat(string field,Vector3 at,Quaternion look)=>
                 Fields.Get<Transform>(optics,field).SetPositionAndRotation(a.transform.TransformPoint(at),a.transform.rotation*look);
             Seat("camMountForward",Turret,Quaternion.identity);
-            Seat("camMountRear",Turret,Quaternion.Euler(0,180,0));
+            Seat("camMountRear",Astern,Quaternion.Euler(0,180,0));
             Seat("camMountLanding",Chin,Quaternion.Euler(Droop,0,0));
             // The nose cone fills everything above 14.9 degrees up from here (shape.py). 28 up minus 14 down stays below it.
             Fields.Set(optics,"landingCamFoV",56f);

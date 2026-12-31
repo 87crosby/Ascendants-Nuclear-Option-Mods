@@ -19,7 +19,7 @@ using UnityEngine;
 
 namespace SU35.Runtime
 {
-    [BepInPlugin("su35.runtime","Su-35 systems","0.2.1")]
+    [BepInPlugin("su35.runtime","Su-35 systems","0.2.2")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class Plugin:BaseUnityPlugin
     {
@@ -41,7 +41,7 @@ namespace SU35.Runtime
             Joints035.Install(harmony, "SU35"); Joints035.Passes(128, "SU35");
             Fix035.Install(harmony, Logger);
             harmony.PatchAll(typeof(Plugin).Assembly);
-            Log.LogInfo("Su-35 runtime 0.2.1: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
+            Log.LogInfo("Su-35 runtime 0.2.2: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
         }
         void OnDestroy(){SU35Mfd116.Restore();DamageDedup.Reset();FanRotors.RestoreAll();ContactExclusions.RestoreAll();LiftPoints.RestoreAll();harmony?.UnpatchSelf();}
         internal static bool Owned(Unit unit)=>unit is Aircraft a&&a&&a.definition!=null&&a.definition.jsonKey=="SU35"&&a.gameObject.scene.IsValid();
