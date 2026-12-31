@@ -13,7 +13,7 @@ namespace MV75
     {
         // Aircraft frame, metres. The sensor ball of shape.py stands under the nose tip at s .07, h -.64, radius .125: the camera sits at its
         // lower front, so neither ball nor skin stands in the picture. The view aft is taken from under the belly, ahead of nothing but the turret.
-        static readonly Vector3 Turret=new Vector3(0,-.79f,Rig.Datum+.02f),Aft=new Vector3(0,-1.30f,Rig.Datum-3.2f);
+        static readonly Vector3 Turret=new Vector3(0,-.79f,Rig.Datum+.02f),Fore=new Vector3(0,-1.6f,5.5f),Aft=new Vector3(0,-.72f,-7.5f);   // target views: below the nose and below the tail, clear of the hull
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
         const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
@@ -42,7 +42,7 @@ namespace MV75
             // The donor mounts do not fit the nose of the MV-75.
             void Seat(string field,Vector3 at,Quaternion look)=>
                 Fields.Get<Transform>(optics,field).SetPositionAndRotation(a.transform.TransformPoint(at),a.transform.rotation*look);
-            Seat("camMountForward",Turret,Quaternion.identity);
+            Seat("camMountForward",Fore,Quaternion.identity);
             Seat("camMountRear",Aft,Quaternion.Euler(0,180,0));
             Seat("camMountLanding",Turret,Quaternion.Euler(Droop,0,0));
             Fields.Set(optics,"landingCamFoV",56f);
@@ -52,6 +52,16 @@ namespace MV75
         {
             aircraft=GetComponent<Aircraft>();
             glass=GetComponent<Displays>();
+        }
+
+        /// <summary>The game's own camera runs now: a target is selected or the landing camera is on.</summary>
+        internal bool Running
+        {
+            get
+            {
+                if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
+                return nose && !nose.IsDetached() && nose.hitPoints>0 && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            }
         }
 
         void LateUpdate()
@@ -70,8 +80,7 @@ namespace MV75
                 return;
             }
             alive=true;
-            if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
-            native=feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            native=Running;
             if(native)Quiet();
             if(Time.unscaledTime<next || !Camera.main)return;
             next=Time.unscaledTime+(native?FeedBeat:OwnBeat);

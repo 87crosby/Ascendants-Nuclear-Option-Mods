@@ -57,6 +57,26 @@ namespace MV75
                 }
         }
 
+        // The game's own outline sits in the lower right corner of its box, because a picture kept in proportion is placed by its pivot and the game puts
+        // that pivot on the screen anchor. The part pictures and the engine fire marks sit in the middle of the box, so on a narrow aircraft the colours
+        // stood beside the outline. Draw the outline on a layer of its own in the middle of the same box; everything then lies on top of each other.
+        static Image CentredOutline(StatusDisplay status, Image donor)
+        {
+            if (!donor) return donor;
+            var image = new GameObject("outline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+            image.gameObject.layer = donor.gameObject.layer;
+            var rt = image.rectTransform;
+            rt.SetParent(donor.transform, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            rt.SetAsFirstSibling();                       // below the fire marks
+            image.sprite = donor.sprite; image.material = donor.material; image.color = donor.color;
+            image.preserveAspect = true; image.raycastTarget = false;
+            donor.enabled = false;
+            Fields.Set(status, "aircraftBackground", image);
+            return image;
+        }
+
         static Sprite Create(string key, bool[] mask, bool outline)
         {
             var pixels = new Color32[W * H];
@@ -116,7 +136,7 @@ namespace MV75
             parameters.StatusDisplay = clone;
             var status = clone.GetComponent<StatusDisplay>();
             var old = Fields.Get<List<PartStatusDisplay>>(status, "statusDisplays");
-            var background = Fields.Get<Image>(status, "aircraftBackground");
+            var background = CentredOutline(status, Fields.Get<Image>(status, "aircraftBackground"));
             var template = old.First(d => d != null && d.partImage);
 
             Image Layer(string name, bool[] mask, bool outline, Color color, Material material)
@@ -163,6 +183,7 @@ namespace MV75
             foreach (var name in Front.Reverse()) Show(name);
             if (live.Count != masks.Count) throw new InvalidOperationException($"MV-75 status display shows {live.Count} of {masks.Count} parts");
             Fields.Set(status, "statusDisplays", live);
+            EngineMarks.Add(status, masks, W, H, Scale, Row0);
         }
     }
 }

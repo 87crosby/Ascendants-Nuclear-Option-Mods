@@ -75,7 +75,7 @@ namespace MV75
             internal MeshRenderer renderer;
             internal Pane pane;
             internal Page page;
-            internal bool auto_;                                    // shows the hover or the power page by itself until the pilot picks one
+            internal bool auto_;                                    // shows the hover or the power page, or the target picture, by itself until the pilot picks one
             internal float last=Never;                              // time of the readings in the picture; Never = draw it at once
             internal float rest;                                    // a page that failed is not tried again before this time
             internal Texture2D picture;
@@ -213,7 +213,7 @@ namespace MV75
             painter=new Thread(Paint){IsBackground=true,Name="MV75 glass"};
             painter.Start();
         }
-        static bool Auto(in Pane p)=>p.pages && !p.far && p.first==Page.Engines;
+        static bool Auto(in Pane p)=>p.pages && !p.far && (p.first==Page.Engines || p.first==Page.Systems);
 
         void Paint()
         {
@@ -345,6 +345,8 @@ namespace MV75
         /// <summary>Hover page below 25 m/s with the rotors up, power page on the ground and in fast flight, until the pilot picks a page.</summary>
         void Choose(Face f)
         {
+            // The outer page shows the picture of the targeting or landing camera while the game runs it.
+            if(f.pane.first==Page.Systems){f.page=video && video.Running?Page.Camera:Page.Systems;return;}
             float speed=aircraft.speed,angle=rotors?rotors.Angle:90;
             bool hover=f.page==Page.Hover;
             hover=aircraft.radarAlt>1 && (hover?speed<35 && angle<55:speed<25 && angle<45);

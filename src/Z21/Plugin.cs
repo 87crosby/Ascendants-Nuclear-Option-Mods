@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Z21
 {
-    [BepInPlugin("local.z21.aircraft", "Z-21", "0.1.0")]
+    [BepInPlugin("local.z21.aircraft", "Z-21", "0.1.1")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
@@ -113,7 +113,7 @@ namespace Z21
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("Z21 0.1.0 registered. Five-blade main rotor, cross tail rotor and tandem cockpit.");
+                Instance.Logger.LogInfo("Z21 0.1.1 registered. Five-blade main rotor, cross tail rotor and tandem cockpit.");
             }
             catch (Exception ex)
             {
