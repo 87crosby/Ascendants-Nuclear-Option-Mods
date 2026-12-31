@@ -13,7 +13,7 @@ namespace MH47
     {
         // Aircraft frame, metres. The turret of shape.SENSOR hangs under the nose at s .83, h -.80, radius .235: the camera sits on its lower front, so
         // neither ball nor skin stands in the picture. The view aft is taken from behind and below the ball, along the belly to the hooks and the ramp.
-        static readonly Vector3 Turret=new Vector3(0,-.92f,Rig.Datum-.57f),Aft=new Vector3(0,-1.14f,Rig.Datum-1.20f);
+        static readonly Vector3 Turret=new Vector3(0,-.92f,Rig.Datum-.57f),Aft=new Vector3(0,-.35f,-6.5f);   // below the tail, where the hull does not hide what is astern
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
         const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
@@ -54,6 +54,16 @@ namespace MH47
             glass=GetComponent<Displays>();
         }
 
+        /// <summary>The game's own camera runs now: a target is selected or the landing camera is on.</summary>
+        internal bool Running
+        {
+            get
+            {
+                if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
+                return nose && !nose.IsDetached() && nose.hitPoints>0 && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            }
+        }
+
         void LateUpdate()
         {
             if(!ready && optics && aircraft.Player && aircraft.Player.IsLocalPlayer &&
@@ -70,8 +80,7 @@ namespace MH47
                 return;
             }
             alive=true;
-            if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
-            native=feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
+            native=Running;
             if(native)Quiet();
             if(Time.unscaledTime<next || !Camera.main)return;
             next=Time.unscaledTime+(native?FeedBeat:OwnBeat);

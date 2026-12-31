@@ -75,7 +75,7 @@ namespace MH47
             internal MeshRenderer renderer;
             internal Pane pane;
             internal Page page;
-            internal bool auto_;                                    // shows the hover page or the map by itself until the pilot picks one
+            internal bool auto_;                                    // shows the target picture, the hover page or the map by itself until the pilot picks one
             internal float last=Never;                              // time of the readings in the picture; Never = draw it at once
             internal float rest;                                    // a page that failed is not tried again before this time
             internal Texture2D picture;
@@ -349,6 +349,8 @@ namespace MH47
         /// <summary>Hover page below 25 m/s in the air, else the map, until the pilot picks a page.</summary>
         void Choose(Face f)
         {
+            // The picture of the targeting or landing camera goes first while the game runs it.
+            if(video && video.Running){f.page=Page.Camera;return;}
             bool hover=f.page==Page.Hover;
             hover=aircraft.radarAlt>1 && aircraft.speed<(hover?35:25);
             f.page=hover?Page.Hover:Page.Map;
