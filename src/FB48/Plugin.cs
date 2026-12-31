@@ -15,7 +15,7 @@ namespace FB48
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.fb48.skua", "FB-48 Skua", "0.4.0")]
+    [BepInPlugin("local.fb48.skua", "FB-48 Skua", "0.4.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

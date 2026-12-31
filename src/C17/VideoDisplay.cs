@@ -28,6 +28,7 @@ namespace C17
         Hold hold;
         /// <summary>The game's own camera picture is shown.</summary>
         public bool native;
+        internal bool target;                                       // the picture shows the chosen target
         /// <summary>Pictures laid into the pages since the camera was switched on.</summary>
         public int frames;
         /// <summary>Different brightness steps in the newest hold picture. A black or empty picture has one or two.</summary>
@@ -115,8 +116,11 @@ namespace C17
             // weapon and so nearly always armed: with the gear down and the ramp shut they need the runway ahead, not the load.
             if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
             bool rear=Whole(carrier) && mount,busy=hold && (hold.Selected && !aircraft.gearDeployed || hold.Ramp>.02f || hold.Door>.02f);
+            // A chosen target comes before every other picture.
+            bool chosen=aircraft.weaponManager && aircraft.weaponManager.GetTargetList().Count>0;
             bool was=native;
-            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.AtHold && (!busy || !rear);
+            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.AtHold && (chosen || !busy || !rear);
+            target=native && chosen;
             if(!native && !rear){Blank();return;}
             if(native!=was)last=-9;
             if(stage==3)Upload();

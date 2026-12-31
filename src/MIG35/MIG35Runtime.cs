@@ -19,7 +19,7 @@ using UnityEngine;
 
 namespace MIG35.Runtime
 {
-    [BepInPlugin("mig35.runtime","MiG-35 systems","0.2.0")]
+    [BepInPlugin("mig35.runtime","MiG-35 systems","0.2.1")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin:BaseUnityPlugin
@@ -42,7 +42,7 @@ namespace MIG35.Runtime
             Joints035.Install(harmony, "MIG35"); Joints035.Passes(128, "MIG35");
             Fix035.Install(harmony, Logger);
             harmony.PatchAll(typeof(Plugin).Assembly); global::MIG35Loadouts.Menu.Install(harmony,Logger);
-            Log.LogInfo("MiG-35 runtime 0.2.0: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
+            Log.LogInfo("MiG-35 runtime 0.2.1: cockpit instruments and MFD support, authored lift points "+(LiftPoints.Enabled?"on":"off (0.1.98 behaviour)")+", spinning intake fans "+(FanRotors.Enabled?"on":"off")+", multi-collider damage dedup "+(DamageDedup.Enabled?"on":"off")+".");
         }
         void OnDestroy(){MIG35Mfd116.Restore();DamageDedup.Reset();FanRotors.RestoreAll();ContactExclusions.RestoreAll();LiftPoints.RestoreAll();harmony?.UnpatchSelf();}
         internal static bool Owned(Unit unit)=>unit is Aircraft a&&a&&a.definition!=null&&a.definition.jsonKey=="MIG35"&&a.gameObject.scene.IsValid();

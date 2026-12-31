@@ -692,11 +692,23 @@ namespace Y20Runtime
             GUI.Box(new Rect((Screen.width-w)*.5f,Screen.height-113,w,52),
                 "Y-20     [  ]   SELECT       1 - 8   CYCLE DISPLAY       RELEASE R CTRL   EXIT\n"+status);
         }
+        static readonly System.Reflection.FieldInfo RearMount=AccessTools.Field(typeof(TargetCam),"camMountRear");
+        bool rearSeated;
+        // The rear place of the target camera is in the nose, where the hull hides everything astern. Under the tail the view is clear.
+        void SeatRearCamera()
+        {
+            if (rearSeated || !plane || !plane.targetCam) return;
+            rearSeated=true;
+            if (RearMount?.GetValue(plane.targetCam) is Transform mount && mount)
+                mount.position=plane.transform.TransformPoint(new Vector3(0,.3f,-22f));
+        }
+
         void LateUpdate()
         {
             if (faulted) return;
             try
             {
+                SeatRearCamera();
                 if (AutopilotActive && !InCommand) Disconnect("LOCAL CONTROL LOST");
                 bool visible=Visible;
                 if (visible&&!initialized) Init();

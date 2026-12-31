@@ -21,7 +21,7 @@ namespace AN225
             Line(20,152,250,"SPEED",Round(r.speed*Knots),0,"KT",2,r.speed>r.dropFast&&r.holdSelected?Amber:Green);
             Line(306,152,234,"BELOW",Round(Height_(r,r.agl)),0,HeightUnit(r),2,Green);
             Cue(r,14,74,Width-28,58,4);
-            Head(r.nativeFeed?"NOSE CAMERA":"HOLD CAMERA",r);
+            Head(r.targetFeed?"TARGET CAMERA":r.nativeFeed?"NOSE CAMERA":"HOLD CAMERA",r);
             Tabs(WideTabs,0,Touch.Cam);
         }
 

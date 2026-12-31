@@ -39,6 +39,7 @@ namespace MIG35.Runtime
             {
                 var background=(Image)AccessTools.Field(typeof(StatusDisplay),"aircraftBackground").GetValue(__instance);
                 if (background) background.sprite=ImageFor(55);
+                if (background) EngineMarks.Add(__instance,null,324,324,18.886f,153.3f);
                 int count=0;
                 foreach(var image in __instance.GetComponentsInChildren<Image>(true))
                 {

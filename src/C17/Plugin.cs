@@ -13,7 +13,7 @@ namespace C17
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.c17", "C-17A Globemaster III", "0.1.1")]
+    [BepInPlugin("local.c17", "C-17A Globemaster III", "0.1.2")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin

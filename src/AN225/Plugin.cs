@@ -13,7 +13,7 @@ namespace AN225
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.an225", "An-225 Mriya", "0.1.1")]
+    [BepInPlugin("local.an225", "An-225 Mriya", "0.1.2")]
     [BepInDependency(HangarGuard.XLHangar, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]

@@ -118,6 +118,8 @@ namespace MIG35.Runtime
         void SetupShortcuts(Transform nav)
         {
             targetFeed = nav.Find("TargetCam");
+            // By day the display lights its page twice as bright as white: a sky picture would wash out.
+            if (targetFeed) foreach (var picture in targetFeed.GetComponentsInChildren<RawImage>(true)) picture.color = new Color(.55f, .55f, .55f, 1f);
             landingFeed = nav.Find("LandingCam");
             if (!targetFeed || !landingFeed) return;
             for (int i=0; i<labels.Length; i++)

@@ -15,8 +15,8 @@ namespace AN225
     public sealed class VideoDisplay : MonoBehaviour, IFeed
     {
         // Aircraft frame, metres: y = h, z = Rig.Datum - station. Mounts of the game's camera at the nose of the An-225.
-        static readonly Vector3 Chin=new Vector3(0,-2.51f,34.0f), Turret=new Vector3(0,-2.68f,33.0f),
-            Belly=new Vector3(0,-3.55f,-16f);                       // behind the gear, just ahead of the ramp hinge
+        static readonly Vector3 Chin=new Vector3(0,-2.51f,34.0f), Turret=new Vector3(0,-2.57f,34.0f),
+            Tail=new Vector3(0,2.59f,-40.5f);                       // under the tail, clear of the hull
         const string Mount="AN225_HoldCamera";                        // row of Rig.g.cs, right wall of the hold under the roof
         const float LookStation=60f,LookUp=1.0f,LookSide=0f;        // the camera looks at this point: metres, over the hold floor
         const float Droop=14f,Field=50f,Beat=.083f,Idle=1f;         // degrees, degrees, seconds from picture to picture at work and at rest
@@ -28,6 +28,7 @@ namespace AN225
         Hold hold;
         /// <summary>The game's own camera picture is shown.</summary>
         public bool native;
+        internal bool target;                                       // the picture shows the chosen target
         /// <summary>Pictures laid into the pages since the camera was switched on.</summary>
         public int frames;
         /// <summary>Different brightness steps in the newest hold picture. A black or empty picture has one or two.</summary>
@@ -73,7 +74,7 @@ namespace AN225
             void Seat(string field,Vector3 at,Quaternion look)=>
                 Fields.Get<Transform>(optics,field).SetPositionAndRotation(a.transform.TransformPoint(at),a.transform.rotation*look);
             Seat("camMountForward",Turret,Quaternion.identity);
-            Seat("camMountRear",Belly,Quaternion.Euler(0,180,0));   // from the nose the own belly would fill the picture
+            Seat("camMountRear",Tail,Quaternion.Euler(0,180,0));   // from the nose the own belly would fill the picture
             Seat("camMountLanding",Chin,Quaternion.Euler(Droop,0,0));
             // Half the field up minus the droop = 14 degrees, which has to stay under the nose cone.
             Fields.Set(optics,"landingCamFoV",56f);
@@ -116,8 +117,11 @@ namespace AN225
             if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
             bool rear=Whole(carrier) && mount,folded=aircraft.gearState==LandingGear.GearState.LockedRetracted,
                 busy=hold && (hold.Selected && folded || hold.Ramp>.02f || hold.Door>.02f);
+            // A chosen target comes before every other picture.
+            bool chosen=aircraft.weaponManager && aircraft.weaponManager.GetTargetList().Count>0;
             bool was=native;
-            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.AtHold && (!busy || !rear);
+            native=Whole(nose) && feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated() && !glass.AtHold && (chosen || !busy || !rear);
+            target=native && chosen;
             if(!native && !rear){Blank();return;}
             if(native!=was)last=-9;
             if(stage==3)Upload();
