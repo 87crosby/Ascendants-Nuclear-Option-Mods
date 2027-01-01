@@ -7,6 +7,9 @@
 // 4. On the taxiway such an AI pilot steers fully in corners and gives enough throttle to keep a heavy aircraft rolling, and it drops route points
 //    that lie inside its turning circle. The game has it drive around such a point for good. Where the route starts beside the hangar and then
 //    runs back across its front, the aircraft joins it in front of the door instead of driving the loop.
+// 5. The door stays open until the whole aircraft is out. The game closes it as soon as the middle of the aircraft is one aircraft length away from
+//    its stand; the tail of most of these is still up to 24 m inside then, and the door comes down on it when the aircraft is slow or stops.
+// 6. It waits short of the runway while another aircraft is still lining up there.
 // XL Hangar is not needed. Where it is installed and a base has one, it goes first, as before.
 using System;
 using System.Collections.Generic;
@@ -55,6 +58,7 @@ namespace B21
             Patch(typeof(Hangar), nameof(Hangar.CanSpawnAircraft), null, nameof(Accept));
             if (Never.Length > 0) Patch(typeof(Hangar), nameof(Hangar.GetAvailableAircraft), null, nameof(Listed));
             Patch(typeof(AIPilotTaxiState), nameof(AIPilotTaxiState.FixedUpdateState), null, nameof(RollOut));
+            Patch(typeof(Hangar), "DoorSequenceNormal", nameof(DoorStaysOpen), null);
         }
 
         static bool Mine(UnitDefinition d) => d && d.jsonKey == Me;
@@ -93,6 +97,18 @@ namespace B21
             return false;
         }
 
+        /// <summary>maxRadius: how far the middle of the aircraft has to be from its stand before the door closes.</summary>
+        static void DoorStaysOpen(Hangar __instance, ref float maxRadius)
+        {
+            if (Kind(__instance) != Large) return;
+            try
+            {
+                var spawned = AccessTools.Field(typeof(Hangar), "spawnedObject").GetValue(__instance) as GameObject; var aircraft = spawned ? spawned.GetComponent<Aircraft>() : null;
+                if (aircraft && Mine(aircraft.definition)) maxRadius = Mathf.Max(maxRadius, Front + aircraft.definition.length * .7f);
+            }
+            catch (Exception e) { warn(Me + " large hangar: the door closes as in the game: " + e); }
+        }
+
         static void RollOut(AIPilotTaxiState __instance, Pilot pilot)
         {
             if (stopped) return;
@@ -110,8 +126,9 @@ namespace B21
             if (near && aircraft.speed > 6f) inputs.brake = 1f;                              // leaves room for the turn onto the taxiway
             inputs.throttle = drive.Throttle(inputs.throttle, inputs.brake, aircraft.speed, Time.fixedDeltaTime);
             if (!near || here.z >= clear) { if (near) Enter(__instance, hangar, here.z, drive); Corner(__instance, aircraft, inputs, drive); Hold(__instance, aircraft, inputs, drive); return; }
-            var ahead = hangar.transform.TransformPoint(new Vector3(0f, 0f, clear + 100f)); ahead.y = aircraft.transform.position.y;
-            aircraft.autopilot.AutoAim(ahead.ToGlobalPosition(), false, true, false, 1f, 0f, false, 0f, Vector3.zero);
+// straight for a point on the middle line 35 m ahead. Gently: above 0.4 the game slows the aircraft to a walk.
+            var way = hangar.transform.TransformPoint(new Vector3(0f, 0f, here.z + 35f)) - aircraft.transform.position; way.y = 0f; var look = aircraft.transform.forward; look.y = 0f;
+            inputs.yaw = Mathf.Clamp(Vector3.SignedAngle(look, way, Vector3.up) / 20f, -.35f, .35f);
         }
 
         static readonly ConditionalWeakTable<Aircraft, Drive> Drives = new ConditionalWeakTable<Aircraft, Drive>();
