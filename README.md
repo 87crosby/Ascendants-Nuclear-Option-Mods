@@ -16,6 +16,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's Armory](src/Armory) | 2.7.0 | Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Armory-v2.7.0) |
 | [Ascendant's Trident Reach](src/TridentReach) | 0.25.1 | Armory, NOCustomMaps | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TridentReach-v0.25.1) |
 | [Ascendant's XL Hangar](src/XLHangar) | 2.0.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XLHangar-v2.0.1) |
+| [Ascendant's AH-1Z Viper](src/AH1Z) | 0.2.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH1Z-v0.2.0) |
 | [Ascendant's AH-64E Apache Guardian](src/AH64E) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH64E-v0.1.1) |
 | [Ascendant's An-225 Mriya](src/AN225) | 0.1.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AN225-v0.1.2) |
 | [Ascendant's B-1B Lancer](src/B1B) | 0.2.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B1B-v0.2.1) |
@@ -61,6 +62,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's Su-57](src/SU57) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU57-v0.2.1) |
 | [Ascendant's Tu-160](src/TU160) | 0.8.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TU160-v0.8.2) |
 | [Ascendant's Tu-95](src/TU95) | 0.2.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TU95-v0.2.2) |
+| [Ascendant's UH-1Y Venom](src/UH1Y) | 0.2.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/UH1Y-v0.2.0) |
 | [Ascendant's XB-70M](src/XB70M) | 0.3.1 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XB70M-v0.3.1) |
 | [Ascendant's Y-20](src/Y20) | 0.2.3 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Y20-v0.2.3) |
 | [Ascendant's YF-23 Black Widow II](src/YF23) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/YF23-v0.1.1) |

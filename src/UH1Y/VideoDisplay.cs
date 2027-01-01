@@ -1,0 +1,281 @@
+using System;
+using HarmonyLib;
+using UnityEngine;
+
+namespace UH1Y
+{
+    /// <summary>
+    /// Camera picture for the glass. While the game's own targeting or landing camera runs, its picture is shown
+    /// with its target boxes. Otherwise a small camera at the sensor ball looks ahead and a little down.
+    /// FlightDisplays.cs owns the faces and asks for a picture only while a camera page is open.
+    /// </summary>
+    public sealed class VideoDisplay : MonoBehaviour
+    {
+        static Vector3 Turret=>Airframe.SightEye-Vector3.up*Airframe.RootHeight;
+        const float Droop=8f,Wide=GlassCanvas.WideField,Narrow=14f;   // degrees
+        const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
+        public MeshRenderer screen;                                 // the camera face, read by the in-game check
+        public TargetCam optics;
+        public UnitPart nose;
+        public bool native;
+        internal bool narrow;                                       // field of view of the own camera
+        public int frames;
+        Aircraft aircraft;
+        FlightDisplays glass;
+        Camera feed,standby;
+        RenderTexture picture,window,composite,source;              // source = picture shown now
+        float next;
+        bool restoreLanding,tracking;
+        bool ready,fresh,alive;                                     // alive: somebody looks and the nose is whole
+        internal RenderTexture Composite=>composite && fresh?composite:null;
+
+        void Awake()
+        {
+            aircraft=GetComponent<Aircraft>();
+            glass=GetComponent<FlightDisplays>();
+        }
+
+        /// <summary>The game's own camera runs now: a target is selected or the landing camera is on.</summary>
+        internal bool Running
+        {
+            get
+            {
+                if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
+                if(!nose || nose.IsDetached() || nose.hitPoints<=0 || !aircraft.targetCam || !feed || !feed.isActiveAndEnabled || !feed.targetTexture)return false;
+                return HasSelection || Mode(aircraft.targetCam)==TargetCam.CamMode.landingMode;
+            }
+        }
+
+        internal bool HasSelection => aircraft && aircraft.weaponManager && aircraft.weaponManager.GetTargetList().Count>0;
+        internal bool Available => nose && !nose.IsDetached() && nose.hitPoints>0 && aircraft && !aircraft.disabled;
+        // Only the local aircraft owns a TargetCam render rig. Selection takes
+        // priority over a landing image without changing a skid or a gear event.
+        void SyncNative()
+        {
+            // The native detach callback destroys the TargetCam component.
+            // Our mount remains on the fuselage, so stop its render pass too.
+            if(!optics || !Available)
+            {
+                if(feed && feed.enabled)feed.enabled=false;
+                return;
+            }
+            if(!aircraft.Player || !aircraft.Player.IsLocalPlayer ||
+                !GameManager.GetLocalAircraft(out var current) || current!=aircraft)return;
+            if(!ready)
+            {
+                if(!aircraft.targetCam && !Fields.Get<Camera>(optics,"cam"))optics.Initialize();
+                ready=aircraft.targetCam;
+            }
+            var nativeCam=aircraft.targetCam;
+            if(!nativeCam)return;
+            if(!feed)feed=Fields.Get<Camera>(nativeCam,"cam");
+            if(!feed)return;
+            bool selected=HasSelection;
+            bool landing=Mode(nativeCam)==TargetCam.CamMode.landingMode;
+            if(selected)
+            {
+                if(landing)
+                {
+                    restoreLanding=true;
+                    nativeCam.CancelTarget();
+                    Mode(nativeCam)=TargetCam.CamMode.targetForward;
+                }
+                // Normally CombatHUD sets the target. Also handle a hidden HUD or late authority.
+                var hud=SceneSingleton<CombatHUD>.i;
+                if(!feed.enabled || !hud || !hud.isActiveAndEnabled || hud.aircraft!=aircraft)nativeCam.SetTargetCam();
+            }
+            else if(tracking && !landing)
+            {
+                // Discard the previous track immediately instead of showing its last frame.
+                nativeCam.CancelTarget();
+                if(restoreLanding && aircraft.radarAlt>1f &&
+                   (aircraft.gearState==LandingGear.GearState.Extending || aircraft.gearState==LandingGear.GearState.LockedExtended))
+                    nativeCam.SetLandingCam();
+            }
+            if(!selected)restoreLanding=false;
+            tracking=selected;
+        }
+
+        void LateUpdate()
+        {
+            SyncNative();
+            if(!glass || !glass.WantsVideo || !nose || nose.IsDetached() || nose.hitPoints<=0)
+            {
+                fresh=native=alive=false;
+                if(composite && (!glass || !glass.Seated))Release();
+                return;
+            }
+            alive=true;
+            native=Running;
+            
+            if(Time.unscaledTime<next || !Camera.main)return;
+            next=Time.unscaledTime+(native?FeedBeat:OwnBeat);
+            if(!native)Shoot();
+            glass.Recompose();
+        }
+
+        const int HeadUpLayer=1<<9;                                 // the solid head-up display hangs in front of the pilot, not of the turret
+        void Shoot()
+        {
+            Prepare();
+            infrared=Dark() && Thermal();
+            var eye=infrared?thermal:standby;
+            eye.CopyFrom(Camera.main);
+            eye.cullingMask&=~HeadUpLayer;
+            eye.enabled=false;
+            eye.rect=new Rect(0,0,1,1);
+            eye.targetTexture=picture;
+            eye.aspect=(float)GlassCanvas.ViewW/GlassCanvas.ViewH;
+            eye.fieldOfView=narrow?Narrow:Wide;
+            eye.nearClipPlane=.25f;
+            eye.stereoTargetEye=StereoTargetEyeMask.None;
+            eye.useOcclusionCulling=false;
+            eye.transform.SetPositionAndRotation(transform.TransformPoint(Turret),transform.rotation*Quaternion.Euler(Droop,0,0));
+            eye.ResetWorldToCameraMatrix();
+            eye.ResetProjectionMatrix();
+            eye.ResetCullingMatrix();
+            var old=RenderTexture.active;
+            bool fog=RenderSettings.fog;
+            // The game's own infrared picture has no fog. Its grading lies on a layer of its own and is on for this picture only.
+            try{if(infrared){RenderSettings.fog=false;grading.enabled=true;}eye.Render();}
+            finally{if(infrared){grading.enabled=false;RenderSettings.fog=fog;}RenderTexture.active=old;}
+            frames++;
+        }
+
+        // ---- infrared picture of the own camera ----
+        // A second copy of the game's targeting camera (GameAssets.targetCam) with its grey grading, set as TargetCam.UpdateExposure sets it.
+        // The grading types belong to URP, which this project does not reference, so its two numbers are written by name.
+        Camera thermal;
+        Behaviour grading;
+        UnityEngine.Object[] graded;                                // private profile of the copy
+        object exposure;
+        System.Reflection.PropertyInfo exposureValue;
+        float nextExposure;
+        bool infrared;                                              // the picture shown now is an infrared one
+        static bool noThermal;                                      // the copy could not be made: the sensor stays a daylight camera and says so
+        /// <summary>Same hours and same player setting as the game's targeting camera.</summary>
+        static bool Dark()
+        {
+            float hour=Mathf.Repeat(NetworkSceneSingleton<LevelInfo>.i.timeOfDay,24);
+            return hour<6 || hour>18 || PlayerSettings.tacScreenIR;
+        }
+        bool Thermal()
+        {
+            if(noThermal)return false;
+            GameObject rig=null;
+            try
+            {
+                if(!thermal)
+                {
+                    rig=Instantiate(GameAssets.i.targetCam);
+                    var eyes=rig.GetComponentsInChildren<Camera>(true);
+                    foreach(var c in eyes)c.enabled=false;          // the second one draws the game's symbols and stays off
+                    rig.name="UH1Y EO infrared";rig.hideFlags=HideFlags.HideAndDontSave;
+                    Behaviour volume=null;
+                    foreach(var b in rig.GetComponentsInChildren<MonoBehaviour>(true))if(b && b.GetType().Name=="Volume")volume=b;
+                    if(!volume)throw new MissingComponentException("Volume");
+                    volume.enabled=false;
+                    var profile=(UnityEngine.Object)AccessTools.Property(volume.GetType(),"profile").GetValue(volume);
+                    UnityEngine.Object colours=null;
+                    foreach(UnityEngine.Object part in (System.Collections.IEnumerable)AccessTools.Field(profile.GetType(),"components").GetValue(profile))
+                        if(part && part.GetType().Name=="ColorAdjustments")colours=part;
+                    if(!colours)throw new MissingComponentException("ColorAdjustments");
+                    object Setting(string name)=>AccessTools.Field(colours.GetType(),name).GetValue(colours);
+                    void Write(string name,float value){var s=Setting(name);AccessTools.Property(s.GetType(),"overrideState").SetValue(s,true);AccessTools.Property(s.GetType(),"value").SetValue(s,value);}
+                    Write("saturation",-100f);Write("contrast",1f);Write("postExposure",0f);
+                    exposure=Setting("postExposure");exposureValue=AccessTools.Property(exposure.GetType(),"value");
+                    graded=new[]{colours,profile};grading=volume;nextExposure=0;
+                    thermal=eyes[0];
+                }
+                if(Time.unscaledTime>=nextExposure)
+                {
+                    nextExposure=Time.unscaledTime+1;
+                    exposureValue.SetValue(exposure,Mathf.Lerp(3f,-.5f,Mathf.InverseLerp(.02f,.4f,NetworkSceneSingleton<LevelInfo>.i.GetAmbientLight())));
+                }
+                return true;
+            }
+            catch(Exception e)
+            {
+                noThermal=true;
+                Debug.LogWarning("EO has no infrared picture at night: "+e.GetType().Name+", "+e.Message);
+                if(rig)Destroy(rig);else if(thermal)Destroy(thermal.transform.root.gameObject);
+                thermal=null;grading=null;
+                return false;
+            }
+        }
+
+        static readonly AccessTools.FieldRef<TargetCam,TargetCam.CamMode> Mode=AccessTools.FieldRefAccess<TargetCam,TargetCam.CamMode>("currentMode");
+        /// <summary>Source of the picture that Compose would show now: 0 none, 1 own camera, 2 targeting camera, 3 landing camera.</summary>
+        internal int Feed=>native && feed && aircraft.targetCam?Mode(aircraft.targetCam)==TargetCam.CamMode.landingMode?3:2:alive && picture && frames>0?1:0;
+        /// <summary>What the camera does now, for the scales and data beside the picture.</summary>
+        internal void Describe(GlassData r)
+        {
+            r.narrow=narrow;r.feed=Feed;
+            if(r.feed>1)
+            {
+                var look=transform.InverseTransformDirection(feed.transform.forward);
+                r.lookSide=Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg;r.lookUp=Mathf.Asin(Mathf.Clamp(look.y,-1,1))*Mathf.Rad2Deg;
+                r.field=feed.fieldOfView;r.infrared=aircraft.targetCam.UsingIR();
+                return;
+            }
+            r.infrared=infrared && r.feed>0;
+            r.lookSide=0;r.lookUp=-Droop;r.field=narrow?Narrow:Wide;
+        }
+
+        void Prepare()
+        {
+            if(standby)return;
+            var rig=new GameObject("UH1Y EO camera"){hideFlags=HideFlags.HideAndDontSave};
+            standby=rig.AddComponent<Camera>();
+            // 0.35 draws the sea, the stars and its clouds only for a camera with this mark; the main camera and the targeting camera carry it.
+            rig.AddComponent<NuclearOption.Effects.VolumetricClouds.VolumetricCloudCamera>();
+            standby.enabled=false;
+            picture=new RenderTexture(GlassCanvas.ViewW,GlassCanvas.ViewH,24,RenderTextureFormat.ARGB32){name="UH1Y EO view",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+        }
+
+        /// <summary>Lays the newest camera picture into the page that was just uploaded. Runs on the graphics card only.</summary>
+        internal void Compose(Texture2D page)
+        {
+            source=!alive?null:native?feed.targetTexture:picture && picture.IsCreated() && frames>0?picture:null;
+            if(!source || !source.IsCreated()){fresh=false;return;}
+            if(!composite)
+            {
+                composite=new RenderTexture(page.width,page.height,0,page.graphicsFormat,GlassCanvas.Mips)
+                {
+                    name="UH1Y camera page",useMipMap=true,autoGenerateMips=false,filterMode=FilterMode.Trilinear,anisoLevel=4,mipMapBias=-.45f,wrapMode=TextureWrapMode.Clamp
+                };
+                window=new RenderTexture(GlassCanvas.ViewW,GlassCanvas.ViewH,0,page.graphicsFormat){name="UH1Y camera window",wrapMode=TextureWrapMode.Clamp};
+                composite.Create();window.Create();
+            }
+            var old=RenderTexture.active;
+            // The native feed is wider than the window: its middle is shown, not a squeezed picture.
+            float have=(float)source.width/source.height,want=(float)GlassCanvas.ViewW/GlassCanvas.ViewH;
+            var part=have>want?new Vector2(want/have,1):new Vector2(1,have/want);
+            Graphics.Blit(source,window,part,(Vector2.one-part)*.5f);
+            RenderTexture.active=old;
+            Graphics.CopyTexture(page,0,0,composite,0,0);
+            Graphics.CopyTexture(window,0,0,0,0,GlassCanvas.ViewW,GlassCanvas.ViewH,composite,0,0,GlassCanvas.ViewX,GlassCanvas.ViewY);
+            var marks=GlassCanvas.Reticle;
+            for(int i=0;i<marks.Length;i+=4)
+            {
+                int x=GlassCanvas.ViewX+marks[i],y=GlassCanvas.ViewY+marks[i+1];
+                Graphics.CopyTexture(page,0,0,x,y,marks[i+2],marks[i+3],composite,0,0,x,y);
+            }
+            composite.GenerateMips();
+            fresh=true;
+        }
+
+        void Release()
+        {
+            fresh=native=false;frames=0;
+            if(composite && glass)glass.Forget(composite);
+            if(standby){standby.targetTexture=null;Destroy(standby.gameObject);standby=null;}
+            if(thermal){thermal.targetTexture=null;Destroy(thermal.transform.root.gameObject);thermal=null;grading=null;}
+            if(graded!=null){foreach(var o in graded)if(o)Destroy(o);graded=null;}
+            infrared=false;
+            foreach(var t in new[]{picture,window,composite})if(t){t.Release();Destroy(t);}
+            picture=window=composite=source=null;
+        }
+        void OnDisable()=>Release();
+    }
+}
