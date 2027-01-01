@@ -15,7 +15,7 @@ namespace B52H
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.b52h", "B-52H", "0.4.1")]
+    [BepInPlugin("local.b52h", "B-52H", "0.4.3")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
