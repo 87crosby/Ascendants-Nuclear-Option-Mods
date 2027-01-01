@@ -7,11 +7,20 @@
 // 4. On the taxiway such an AI pilot steers fully in corners and gives enough throttle to keep a heavy aircraft rolling, and it drops route points
 //    that lie inside its turning circle. The game has it drive around such a point for good. Where the route starts beside the hangar and then
 //    runs back across its front, the aircraft joins it in front of the door instead of driving the loop.
+// 5. The door stays open until the whole aircraft is out. The game closes it as soon as the middle of the aircraft is one aircraft length away from
+//    its stand; the tail of most of these is still up to 24 m inside then, and the door comes down on it when the aircraft is slow or stops.
+// 6. It waits short of the runway while another aircraft is still lining up there.
+// 7. The longest ones (B-36M, B-52H, C-17) start the turn onto the runway before its middle line. The game has them roll straight up to the line and
+//    turn there; they then swing 30 to 50 m past it, over the edge, and the B-36M once did not get out of the grass again.
+// 8. The heaviest ones (B-36M, B-52H, Tu-95, Tu-160) leave the ground late at full load. Where the runway is too short for that, an AI pilot gets the
+//    lightest of the standard loads, and does not start at all where even that is not enough. Players choose for themselves.
 // XL Hangar is not needed. Where it is installed and a base has one, it goes first, as before.
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using NuclearOption.Networking;
+using NuclearOption.SavedMission;
 using RoadPathfinding;
 using UnityEngine;
 
@@ -37,7 +46,13 @@ namespace C17
             internal static readonly Func<PathfindingAgent, List<Node>, List<GlobalPosition>> Next =
                 AccessTools.MethodDelegate<Func<PathfindingAgent, List<Node>, List<GlobalPosition>>>(AccessTools.Method(typeof(PathfindingAgent), "GetNextWaypoints"));
         }
-        static Action<string> warn; static bool stopped;
+        static class Start                                             // the same for the take-off; separate, so that a change there does not stop RollOut
+        {
+            internal static readonly AccessTools.FieldRef<AIPilotTakeoffState, Airbase.Runway.RunwayUsage?> Runway = AccessTools.FieldRefAccess<AIPilotTakeoffState, Airbase.Runway.RunwayUsage?>("runwayUsage");
+        }
+        const float Full = 0f, Light = 0f;                  // this aircraft: metres of runway an AI pilot needs with the heaviest and the lightest load; 0: always enough
+        static readonly bool Long = true;                            // this aircraft
+        static Action<string> warn; static bool stopped, loose;
 
         internal static void Install(Harmony harmony, Action<string> log)
         {
@@ -55,6 +70,9 @@ namespace C17
             Patch(typeof(Hangar), nameof(Hangar.CanSpawnAircraft), null, nameof(Accept));
             if (Never.Length > 0) Patch(typeof(Hangar), nameof(Hangar.GetAvailableAircraft), null, nameof(Listed));
             Patch(typeof(AIPilotTaxiState), nameof(AIPilotTaxiState.FixedUpdateState), null, nameof(RollOut));
+            Patch(typeof(Hangar), "DoorSequenceNormal", nameof(DoorStaysOpen), null);
+            if (Full > 0f) Patch(typeof(Hangar), nameof(Hangar.TrySpawnAircraft), nameof(Room), null);
+            if (Long) Patch(typeof(AIPilotTakeoffState), nameof(AIPilotTakeoffState.FixedUpdateState), null, nameof(LineUp));
         }
 
         static bool Mine(UnitDefinition d) => d && d.jsonKey == Me;
@@ -93,6 +111,41 @@ namespace C17
             return false;
         }
 
+        static bool Room(Hangar __instance, Player player, AircraftDefinition definition, ref Loadout loadout, ref float fuelLevel, ref Airbase.TrySpawnResult __result)
+        {
+            if (player || !Mine(definition)) return true;
+            try
+            {
+                float near = float.MaxValue, length = 0f; var runways = __instance.parentAirbase ? __instance.parentAirbase.runways : null; if (runways == null) return true;
+                foreach (var runway in runways)                                                 // the nearest one, as the AI pilot chooses it
+                    if (runway != null && runway.Takeoff && runway.GetDistance(__instance.transform).Distance is float far && far < near) { near = far; length = runway.Length; }
+                if (length <= 0f || length >= Full) return true;
+                if (length < Light) { __result = default; return false; }
+                StandardLoadout best = null; float least = float.MaxValue; var manager = definition.unitPrefab.GetComponent<Aircraft>().weaponManager; var hq = __instance.attachedUnit.NetworkHQ;
+                foreach (var load in definition.aircraftParameters.StandardLoadouts)
+                {
+                    if (load == null || load.disabled || load.loadout == null || !load.AllowedByHQ(manager, hq)) continue;
+                    float mass = 0f; foreach (var mount in load.loadout.mounts) if (mount.WeaponMount) mass += mount.WeaponMount.mass;
+                    if (mass > 0f && mass < least) { least = mass; best = load; }
+                }
+                if (best != null) { loadout = best.loadout; fuelLevel = Mathf.Min(fuelLevel, best.FuelRatio); }
+            }
+            catch (Exception e) { warn(Me + ": an AI pilot starts with the load the game gave it: " + e); }
+            return true;
+        }
+
+        /// <summary>maxRadius: how far the middle of the aircraft has to be from its stand before the door closes.</summary>
+        static void DoorStaysOpen(Hangar __instance, ref float maxRadius)
+        {
+            if (Kind(__instance) != Large) return;
+            try
+            {
+                var spawned = AccessTools.Field(typeof(Hangar), "spawnedObject").GetValue(__instance) as GameObject; var aircraft = spawned ? spawned.GetComponent<Aircraft>() : null;
+                if (aircraft && Mine(aircraft.definition)) maxRadius = Mathf.Max(maxRadius, Front + aircraft.definition.length * .7f);
+            }
+            catch (Exception e) { warn(Me + " large hangar: the door closes as in the game: " + e); }
+        }
+
         static void RollOut(AIPilotTaxiState __instance, Pilot pilot)
         {
             if (stopped) return;
@@ -110,8 +163,32 @@ namespace C17
             if (near && aircraft.speed > 6f) inputs.brake = 1f;                              // leaves room for the turn onto the taxiway
             inputs.throttle = drive.Throttle(inputs.throttle, inputs.brake, aircraft.speed, Time.fixedDeltaTime);
             if (!near || here.z >= clear) { if (near) Enter(__instance, hangar, here.z, drive); Corner(__instance, aircraft, inputs, drive); Hold(__instance, aircraft, inputs, drive); return; }
-            var ahead = hangar.transform.TransformPoint(new Vector3(0f, 0f, clear + 100f)); ahead.y = aircraft.transform.position.y;
-            aircraft.autopilot.AutoAim(ahead.ToGlobalPosition(), false, true, false, 1f, 0f, false, 0f, Vector3.zero);
+            // straight for a point on the middle line 35 m ahead. Gently: above 0.4 the game slows the aircraft to a walk.
+            var way = hangar.transform.TransformPoint(new Vector3(0f, 0f, here.z + 35f)) - aircraft.transform.position; way.y = 0f; var look = aircraft.transform.forward; look.y = 0f;
+            inputs.yaw = Mathf.Clamp(Vector3.SignedAngle(look, way, Vector3.up) / 20f, -.35f, .35f);
+        }
+
+        static void LineUp(AIPilotTakeoffState __instance, Pilot pilot)
+        {
+            if (loose) return;
+            try { Turn(__instance, pilot); }
+            catch (Exception e) { loose = true; warn(Me + ": AI pilots turn onto the runway as in the game from now on: " + e); }
+        }
+
+        /// <summary>A turn of 20 m radius that ends on the middle line: full steering from the moment the rest of the turn needs the distance that is left.
+        /// Before that, and once the aircraft looks along the runway, the game steers.</summary>
+        static void Turn(AIPilotTakeoffState state, Pilot pilot)
+        {
+            const float Radius = 20f;
+            if (!pilot || pilot.playerControlled || pilot.currentState != state) return;
+            var aircraft = pilot.aircraft; if (!aircraft || !aircraft.IsServer || aircraft.disabled || !Mine(aircraft.definition) || aircraft.radarAlt > 1f || aircraft.speed > 15f) return;
+            var use = Start.Runway(state); if (!use.HasValue || use.Value.Runway == null) return;
+            var along = use.Value.GetDirection(); along.y = 0f; along.Normalize(); var look = aircraft.transform.forward; look.y = 0f; look.Normalize();
+            float off = Vector3.SignedAngle(look, along, Vector3.up); if (Mathf.Abs(off) < 20f || Mathf.Abs(off) > 150f) return;
+            var gap = use.Value.Runway.Start.position - aircraft.transform.position; gap.y = 0f; gap -= along * Vector3.Dot(gap, along);      // to the middle line, straight across
+            var across = (look - along * Vector3.Dot(look, along)).normalized;                                                              // the way the aircraft crosses it
+            if (Vector3.Dot(gap, across) > Radius * (1f - Mathf.Cos(off * Mathf.Deg2Rad))) return;
+            aircraft.GetInputs().yaw = Mathf.Sign(off) * Mathf.Clamp(1f - (aircraft.speed - 5f) * .08f, .45f, 1f);
         }
 
         static readonly ConditionalWeakTable<Aircraft, Drive> Drives = new ConditionalWeakTable<Aircraft, Drive>();
