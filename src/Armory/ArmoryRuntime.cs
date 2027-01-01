@@ -20,7 +20,7 @@ namespace ArmoryRuntime
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class ArmoryPlugin : BaseUnityPlugin
     {
-        public const string Guid = "local.armory", Version = "2.7.2";
+        public const string Guid = "local.armory", Version = "2.7.3";
         internal static ManualLogSource Log;
         static ArmoryPlugin instance;
         static bool applied;
@@ -64,6 +64,7 @@ namespace ArmoryRuntime
                 SkewerStageVisual.Install(harmony);
                 ArmoryFlightSystem.Install(harmony, Log);
                 ArmoryMitl.Install(gameObject, Config, harmony, Log);
+                ArmoryHud.Install(harmony, Log);
 
                 var pick = AccessTools.Method(typeof(AircraftParameters), "GetRandomStandardLoadout");
                 if (pick == null) Log.LogWarning("AircraftParameters.GetRandomStandardLoadout not found: hidden replaced presets fallback unavailable.");
