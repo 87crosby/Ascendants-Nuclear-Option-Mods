@@ -78,9 +78,9 @@ namespace IL76Runtime
             try
             {
                 XLHangarOnly = IL76Plugin.BindSwitch("Hangar", "XLHangarOnly", true,
-                    "Il-76 only: the Il-76 (50 m span, 13.5 m tall) does not fit the game's own hangars, so only XL-Hangar heavy hangars " +
+                    "Il-76 only: the Il-76 (50 m span, 13.5 m tall) does not fit the smaller hangars of the game, so only its large hangar (hangar_large1) and XL-Hangar " +
                     "(hangar_xl) list and spawn it; every other hangar (hangar_med, other stock hangars, carriers, ships, helipads) hides and " +
-                    "refuses it, for players and AI. Without XL-Hangar no airbase offers it. Mission air starts and mission-placed Il-76 " +
+                    "refuses it, for players and AI. A base with neither does not offer it. Mission air starts and mission-placed Il-76 " +
                     "aircraft are not affected. Off = native (a base without a working XL hangar spawns the Il-76 inside a stock hangar it " +
                     "does not fit).");
             }
@@ -97,12 +97,10 @@ namespace IL76Runtime
                     IL76Log.Info("hangar guard: off ([Hangar] XLHangarOnly = false). A base without a working XL hangar may spawn the Il-76 " +
                                  "inside a stock hangar it does not fit (50 m span, 13.5 m tall).");
                 else if (XLHangarLoaded)
-                    IL76Log.Info("hangar guard: on. Only XL-Hangar heavy hangars (hangar_xl) list and spawn the Il-76; every other hangar " +
+                    IL76Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) and XL-Hangar (hangar_xl) list and spawn the Il-76; every other hangar " +
                                  "hides and refuses it, for players and AI. XL-Hangar loaded. Mission air starts are not affected.");
                 else
-                    IL76Log.Warn("hangar guard: on, but XL-Hangar (" + IL76HangarGuardRules.XLHangarGuid + ") is not loaded, so no airbase offers " +
-                                 "the Il-76: it flies only from mission air starts and mission-placed aircraft. Install XL-Hangar, or set [Hangar] " +
-                                 "XLHangarOnly = false (the Il-76 then spawns inside stock hangars it does not fit).");
+                    IL76Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) lists and spawns the Il-76; every other hangar hides and refuses it, for players and AI. XL-Hangar is not installed and not needed.");
                 IL76Log.Info("hangar guard: other patch owners at startup: Hangar.GetAvailableAircraft [" + listOwners +
                              "], Hangar.CanSpawnAircraft [" + spawnOwners +
                              "], Hangar.TrySpawnAircraft [" + Owners(typeof(Hangar), "TrySpawnAircraft", out _) +

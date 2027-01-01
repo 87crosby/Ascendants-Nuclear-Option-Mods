@@ -16,13 +16,16 @@ namespace TU95Runtime
         /// <summary>The aircraft the guard acts on: the definition jsonKey (generated from design.json; never a display name).</summary>
         public const string AircraftKey = TU95Names.DefinitionKey;
 
+        /// <summary>The large hangar of the game itself (0.35; door 80 x 20 m, 79 m deep): the Tu-95 fits in it (LargeHangar.cs).</summary>
+        public const string LargeHangarUnitKey = "hangar_large1";
+
         /// <summary>True when a hangar hides and refuses an aircraft: the switch is on, the aircraft key is "TU95" (ordinal) and the
-        /// hangar's unit key is not "hangar_xl" (a null, empty or unknown key counts as a stock hangar). A null aircraft key never blocks.</summary>
+        /// hangar's unit key is neither "hangar_xl" nor "hangar_large1" (a null, empty or unknown key counts as a stock hangar). A null aircraft key never blocks.</summary>
         public static bool Blocks(bool enabled, string hangarUnitKey, string aircraftKey)
         {
             if (!enabled) return false;
             if (!string.Equals(aircraftKey, AircraftKey, StringComparison.Ordinal)) return false;
-            return !string.Equals(hangarUnitKey, XLHangarUnitKey, StringComparison.Ordinal);
+            return !string.Equals(hangarUnitKey, XLHangarUnitKey, StringComparison.Ordinal) && !string.Equals(hangarUnitKey, LargeHangarUnitKey, StringComparison.Ordinal);
         }
 
         /// <summary>Fail-closed decision, used only when the normal decision threw (for example, a game update renamed a member, so the

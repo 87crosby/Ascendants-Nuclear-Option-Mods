@@ -78,9 +78,9 @@ namespace TU95Runtime
             try
             {
                 XLHangarOnly = TU95Plugin.BindSwitch("Hangar", "XLHangarOnly", true,
-                    "Tu-95 only: the Tu-95 (50 m span, 13.5 m tall) does not fit the game's own hangars, so only XL-Hangar heavy hangars " +
+                    "Tu-95 only: the Tu-95 (50 m span, 13.5 m tall) does not fit the smaller hangars of the game, so only its large hangar (hangar_large1) and XL-Hangar " +
                     "(hangar_xl) list and spawn it; every other hangar (hangar_med, other stock hangars, carriers, ships, helipads) hides and " +
-                    "refuses it, for players and AI. Without XL-Hangar no airbase offers it. Mission air starts and mission-placed Tu-95 " +
+                    "refuses it, for players and AI. A base with neither does not offer it. Mission air starts and mission-placed Tu-95 " +
                     "aircraft are not affected. Off = native (a base without a working XL hangar spawns the Tu-95 inside a stock hangar it " +
                     "does not fit).");
             }
@@ -97,12 +97,10 @@ namespace TU95Runtime
                     TU95Log.Info("hangar guard: off ([Hangar] XLHangarOnly = false). A base without a working XL hangar may spawn the Tu-95 " +
                                  "inside a stock hangar it does not fit (50 m span, 13.5 m tall).");
                 else if (XLHangarLoaded)
-                    TU95Log.Info("hangar guard: on. Only XL-Hangar heavy hangars (hangar_xl) list and spawn the Tu-95; every other hangar " +
+                    TU95Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) and XL-Hangar (hangar_xl) list and spawn the Tu-95; every other hangar " +
                                  "hides and refuses it, for players and AI. XL-Hangar loaded. Mission air starts are not affected.");
                 else
-                    TU95Log.Warn("hangar guard: on, but XL-Hangar (" + TU95HangarGuardRules.XLHangarGuid + ") is not loaded, so no airbase offers " +
-                                 "the Tu-95: it flies only from mission air starts and mission-placed aircraft. Install XL-Hangar, or set [Hangar] " +
-                                 "XLHangarOnly = false (the Tu-95 then spawns inside stock hangars it does not fit).");
+                    TU95Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) lists and spawns the Tu-95; every other hangar hides and refuses it, for players and AI. XL-Hangar is not installed and not needed.");
                 TU95Log.Info("hangar guard: other patch owners at startup: Hangar.GetAvailableAircraft [" + listOwners +
                              "], Hangar.CanSpawnAircraft [" + spawnOwners +
                              "], Hangar.TrySpawnAircraft [" + Owners(typeof(Hangar), "TrySpawnAircraft", out _) +

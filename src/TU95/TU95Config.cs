@@ -15,7 +15,7 @@ namespace TU95Runtime
         public const string PluginGuid = "tu95.runtime";
         public const string PluginName = "TU95.Runtime";
         /// <summary>Tu-95 runtime release 0.1.5 (one version across runtime, QA harness and csproj).</summary>
-        public const string PluginVersion = "0.2.2";
+        public const string PluginVersion = "0.2.3";
         public const string HarmonyId = "tu95.runtime";
         public const string DefinitionKey = TU95Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>

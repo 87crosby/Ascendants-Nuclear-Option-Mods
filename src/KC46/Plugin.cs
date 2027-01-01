@@ -30,6 +30,7 @@ namespace KC46
             HarmonyMethod Patch(string name)=>new HarmonyMethod(typeof(Plugin),name);
             h.Patch(AccessTools.DeclaredMethod(typeof(Encyclopedia),"AfterLoad",Type.EmptyTypes),prefix:Patch(nameof(Register)));
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.CheckAttachment)),transpiler:Patch(nameof(CountTorn)));
             Flight.InstallAiGuard(h);
@@ -122,7 +123,7 @@ namespace KC46
                     def.code="KC-46";
                     def.WorkshopTag=def.unitName="KC-46A Pegasus";
                     def.bogeyName="KC-46";
-                    def.description="Aerial refuelling tanker and transport. Two high-bypass turbofans, 96 tonnes of fuel and a flying boom under the tail for every fixed-wing aircraft of your side. Crew of three with a boom operator station behind the flight deck. Unarmed, with flares and a short-range radar. Uses an XL hangar or a clear paved apron.";
+                    def.description="Aerial refuelling tanker and transport. Two high-bypass turbofans, 96 tonnes of fuel and a flying boom under the tail for every fixed-wing aircraft of your side. Crew of three with a boom operator station behind the flight deck. Unarmed, with flares and a short-range radar. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=50.5f;def.width=47.57f;def.height=15.88f;def.value=160;
                     // Not the numbers of the donor fighter: an unarmed aircraft is no threat to anybody, and one of this size is seen from
                     // further off than the stock bomber (36.5 m span, 5000) and by radar than the stock transport (28 m, 3).

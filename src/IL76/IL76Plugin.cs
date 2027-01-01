@@ -116,6 +116,7 @@ namespace IL76Runtime
                     Log.LogError($"IL76: patch class {type.Name} not applied; that feature stays native. {e.GetType().Name}: {e.Message}");
                 }
             }
+            LargeHangar.Install(Harmony, m => Log.LogWarning(m));
             Log.LogInfo($"IL76 runtime {IL76Config.PluginVersion} active: {ok} patch classes applied, {failed} failed (Harmony id {IL76Config.HarmonyId}).");
             IL76HangarGuard.VerifyApplied();   // logs an error if a stock-hangar guard postfix is missing (never throws)
         }

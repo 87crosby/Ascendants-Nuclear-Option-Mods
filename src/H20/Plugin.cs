@@ -41,6 +41,7 @@ namespace H20
             }
             H20Menu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
             // Observe the pilot command just before flight assistance transforms it.
@@ -102,7 +103,7 @@ namespace H20
                     def.code="H-20";
                     def.WorkshopTag=def.unitName="H-20";
                     def.bogeyName="H-20";
-                    def.description="Subsonic flying wing with a side-by-side flight deck, split elevons and two internal station pairs. Uses an XL hangar or a clear paved apron.";
+                    def.description="Subsonic flying wing with a side-by-side flight deck, split elevons and two internal station pairs. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=23.5f;def.width=48f;def.height=5.04f;def.value=236;
                     def.radarSize=.28f;
                     def.unitPrefab=prefab;

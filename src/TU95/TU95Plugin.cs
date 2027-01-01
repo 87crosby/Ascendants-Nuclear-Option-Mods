@@ -119,6 +119,7 @@ namespace TU95Runtime
                     Log.LogError($"TU95: patch class {type.Name} not applied; that feature stays native. {e.GetType().Name}: {e.Message}");
                 }
             }
+            LargeHangar.Install(Harmony, m => Log.LogWarning(m));
             Log.LogInfo($"TU95 runtime {TU95Config.PluginVersion} active: {ok} patch classes applied, {failed} failed (Harmony id {TU95Config.HarmonyId}).");
             TU95HangarGuard.VerifyApplied();   // logs an error if a stock-hangar guard postfix is missing (never throws)
         }

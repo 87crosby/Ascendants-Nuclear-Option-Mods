@@ -89,7 +89,7 @@ namespace KC46
             pending=null;
             if(!Plugin.Definition || definition!=Plugin.Definition)return true;
             var unit=__instance.attachedUnit;
-            if(unit && unit.definition && unit.definition.jsonKey=="hangar_xl")return true;
+            if(unit && unit.definition && (unit.definition.jsonKey=="hangar_xl" || unit.definition.jsonKey==LargeHangar.Large))return true;
             if(!__instance.CanSpawnAircraft(definition))return true;
             if(!___waitForOpenBeforeSpawn)pending=Find(__instance);
             if(pending!=null)return true;

@@ -41,6 +41,7 @@ namespace H6K
             }
             H6Menu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
             AiApproach.Install(h);
@@ -103,7 +104,7 @@ namespace H6K
                     def.code="H-6K";
                     def.WorkshopTag=def.unitName="H-6K";
                     def.bogeyName="H-6K";
-                    def.description="Twin-engine subsonic bomber. Side-by-side flight deck, swept wings and three paired external stations. Uses an XL hangar or a clear paved apron.";
+                    def.description="Twin-engine subsonic bomber. Side-by-side flight deck, swept wings and three paired external stations. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=34.8f;def.width=33f;def.height=10.36f;def.value=165;
                     def.radarSize=1.88f;
                     def.unitPrefab=prefab;

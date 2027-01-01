@@ -31,6 +31,7 @@ namespace C17
             Airdrop.InstallPatches(h);
             Fit.LateContent(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.CheckAttachment)),transpiler:Patch(nameof(CountTorn)));
             Flight.InstallAiGuard(h);
