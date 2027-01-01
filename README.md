@@ -25,6 +25,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's B-47M](src/B47M) | 0.4.4 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B47M-v0.4.4) |
 | [Ascendant's B-52H](src/B52H) | 0.4.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B52H-v0.4.3) |
 | [Ascendant's B-58M Hustler](src/B58) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B58-v0.1.0) |
+| [Ascendant's BSO-1](src/BSO1) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/BSO1-v0.1.1) |
 | [Ascendant's C-17A Globemaster III](src/C17) | 0.1.4 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/C17-v0.1.4) |
 | [Ascendant's CI-109](src/CI109) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/CI109-v0.2.1) |
 | [Ascendant's F-15EX Eagle II](src/F15EX) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/F15EX-v0.1.1) |
