@@ -44,6 +44,18 @@ namespace PB264Runtime
         public static ConfigEntry<bool> OfferedMountsOnly;
 
         static bool initialized;
+        static readonly System.Collections.Generic.HashSet<string>[] legacyOffered =
+        {
+            new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal),
+            new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal),
+            new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal),
+        };
+
+        internal static void RegisterLegacyOffered(int setIndex, string jsonKey)
+        {
+            if (setIndex >= 0 && setIndex < legacyOffered.Length && !string.IsNullOrEmpty(jsonKey))
+                legacyOffered[setIndex].Add(jsonKey);
+        }
 
         /// <summary>Mounts the guard refused on owned PB-264 aircraft this session (every refusal, logged or not).</summary>
         public static int StrippedCount { get; private set; }
@@ -89,7 +101,16 @@ namespace PB264Runtime
             if (mount == null || set == null) return false;
             if (!PB264Plugin.On(OfferedMountsOnly)) return false;
             if (!PB264Plugin.IsOwned(aircraft)) return false;
-            return !IsOffered(set, mount);
+            if (IsOffered(set, mount)) return false;
+            // Allow original bundle bay mounts from saved missions even after dropdowns upgrade to PB264_* packed sets.
+            var sets = aircraft.weaponManager?.hardpointSets;
+            if (sets != null && !string.IsNullOrEmpty(mount.jsonKey))
+            {
+                int idx = Array.IndexOf(sets, set);
+                if (idx >= 0 && idx < legacyOffered.Length && legacyOffered[idx].Contains(mount.jsonKey))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>The native null-mount path of WeaponManager.LoadHardpointSet (pylons hidden, set.weaponMount cleared), then the log.</summary>

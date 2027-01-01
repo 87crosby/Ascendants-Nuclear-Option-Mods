@@ -86,7 +86,7 @@ namespace PB264Runtime
         public const float FlarePitchSoftDeg = 6.5f;
         public const float FlarePitchHardDeg = 7.8f;  // strictly below 13.42 deg belly tail-strike
         public const float MinSafeApproachSpeedMs = 56f;
-        public const float MaxSafeApproachSpeedMs = 74f;
+        public const float MaxSafeApproachSpeedMs = 88f;
 
         public static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 

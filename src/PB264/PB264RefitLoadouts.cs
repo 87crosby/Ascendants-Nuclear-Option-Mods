@@ -49,10 +49,12 @@ namespace PB264Runtime
 
         internal static void Upgrade(WeaponManager manager, Loadout loadout)
         {
-            int count = loadout?.Weapons()?.Count ?? 0;
+            if (loadout?.mounts == null) return;
+            int count = loadout.mounts.Count;
             if (count < 5 || count >= 7 || !IsRefit(manager)) return;
             // Older saved missions did not select the new stations.
-            while (loadout.Weapons().Count < 7) loadout.Weapons().Add(null);
+            while (loadout.mounts.Count < 7) loadout.mounts.Add(Loadout.Mount.FromWeaponMountSafe(null));
+            loadout.DebugCopyRuntimeToInspector();
         }
     }
 
@@ -76,10 +78,11 @@ namespace PB264Runtime
             {
                 var row = presets[p];
                 if (row == null || !PB264TailTurretLogic.ShouldRestoreRefitPresetLasers(row.Name)) continue;
-                var w = row.loadout?.Weapons();
-                if (w == null || w.Count != 7) continue;
-                if (dorsal != null) w[3] = dorsal;
-                if (ventral != null) w[4] = ventral;
+                var mounts = row.loadout?.mounts;
+                if (mounts == null || mounts.Count != 7) continue;
+                if (dorsal != null) mounts[3] = Loadout.Mount.FromWeaponMountSafe(dorsal);
+                if (ventral != null) mounts[4] = Loadout.Mount.FromWeaponMountSafe(ventral);
+                row.loadout.DebugCopyRuntimeToInspector();
             }
         }
     }
@@ -107,10 +110,15 @@ namespace PB264Runtime
         static void Prefix(WeaponManager __instance)
         {
             if (!PB264RefitLoadouts.IsRefit(__instance)) return;
-            var slots = PB264AIFallbackGuard.OwnerOf(__instance, out _)?.loadout?.Weapons();
+            var load = PB264AIFallbackGuard.OwnerOf(__instance, out _)?.loadout;
+            var mounts = load?.mounts;
             // Native AI and hand-edited missions can select mutually exclusive bays.
-            if (slots?.Count == 7 && slots[6] && (slots[0] || slots[1] || slots[2]))
-                slots[6] = null;
+            if (mounts != null && mounts.Count == 7 && mounts[6].WeaponMount != null &&
+                (mounts[0].WeaponMount != null || mounts[1].WeaponMount != null || mounts[2].WeaponMount != null))
+            {
+                mounts[6] = Loadout.Mount.FromWeaponMountSafe(null);
+                load.DebugCopyRuntimeToInspector();
+            }
         }
     }
 

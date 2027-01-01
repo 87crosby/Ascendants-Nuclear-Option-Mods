@@ -150,6 +150,8 @@ namespace PB264Runtime
         public PB264JointLoadProbe JointLoad { get; private set; }
         /// <summary>PB-264 AI flight stability, terrain avoidance, landing and hangar-exit guard (0.6.2).</summary>
         public PB264AiFlightGuard AiFlight { get; private set; }
+        /// <summary>Closed-bay store culling (forceRenderingOff) and legacy BayRacks hide/restore for packed cassettes (0.7.3).</summary>
+        public PB264BayController Bay { get; private set; }
         /// <summary>Live cockpit dials, 3D ADI ball, rotating RMI card, pedals, condition levers & trim wheels (0.6.5).</summary>
 
         PB264Feature[] features = Array.Empty<PB264Feature>();
@@ -211,7 +213,8 @@ namespace PB264Runtime
             // r1 lane L: MC-36 PoweredLift (blown flaps) and HatchStruts (upper hatch) dropped; lasers bind per mount (PB264Lasers.cs)
             JointLoad = new PB264JointLoadProbe(this);
             AiFlight = new PB264AiFlightGuard(this);
-            features = new PB264Feature[] { Contacts, Propulsion, SpawnPreset, JointLoad, AiFlight };
+            Bay = new PB264BayController(this);
+            features = new PB264Feature[] { Contacts, Propulsion, SpawnPreset, JointLoad, AiFlight, Bay };
 
             try
             {
@@ -272,6 +275,7 @@ namespace PB264Runtime
                 Stations?.Invalidate();
                 Contacts?.MarkDirty("weapons loaded");
                 JointLoad?.MarkDirty();
+                Bay?.MarkDirty();
                 LoadoutChanged?.Invoke(this);
             }
             catch (Exception e) { PB264Log.WarnOnce("ctrl:loadout", "loadout handler failed: " + e.Message); }
@@ -284,6 +288,7 @@ namespace PB264Runtime
                 Stations?.Invalidate();
                 Contacts?.MarkDirty("rearm");
                 JointLoad?.MarkDirty();
+                Bay?.MarkDirty();
                 LoadoutChanged?.Invoke(this);
             }
             catch (Exception e) { PB264Log.WarnOnce("ctrl:rearm", "rearm handler failed: " + e.Message); }

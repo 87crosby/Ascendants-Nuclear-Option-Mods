@@ -57,7 +57,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's MiG-35 Fulcrum-F](src/MIG35) | 0.2.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MIG35-v0.2.2) |
 | [Ascendant's MV-75 Cheyenne II](src/MV75) | 0.1.6 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MV75-v0.1.6) |
 | [Ascendant's OA-190](src/OA190) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/OA190-v0.2.1) |
-| [Ascendant's PB-264](src/PB264) | 0.7.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/PB264-v0.7.2) |
+| [Ascendant's PB-264](src/PB264) | 0.7.4 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/PB264-v0.7.4) |
 | [Ascendant's Su-34](src/SU34) | 0.2.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU34-v0.2.3) |
 | [Ascendant's Su-35S](src/SU35) | 0.2.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU35-v0.2.3) |
 | [Ascendant's Su-47 Berkut](src/SU47) | 0.2.2 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/SU47-v0.2.2) |

@@ -14,12 +14,12 @@ namespace PB264Runtime
         {
             // ---- refresh rates --------------------------------------------------------------------------------------
             /// <summary>HUD apps refresh period (kept for the shared base class; PB-264 installs no HUD app).</summary>
-            public const float HudRefreshInterval = 0.1f;
+            public const float HudRefreshInterval = 0.03f;
             /// <summary>MFD apps refresh period (5 Hz). Runtime-chosen: stores, doors and countermeasures change slowly.</summary>
-            public const float MfdRefreshInterval = 0.2f;
+            public const float MfdRefreshInterval = 0.03f;
             /// <summary>Laser-defence page refresh period (10 Hz). Runtime-chosen: firing bursts are short (Laser.LateUpdate stops the
             /// beam 0.2 s after the last Fire), so the page samples faster than the stores page.</summary>
-            public const float LaserRefreshInterval = 0.1f;
+            public const float LaserRefreshInterval = 0.03f;
 
             // ---- weapon station boxes ---------------------------------------------------------------------------------
             // One box per design set (PB264Config.Hud.WeaponStationAppSets: 0 Full, 1 Fwd, 2 Aft, 3 Dorsal Laser, 4 Ventral Laser). Each box

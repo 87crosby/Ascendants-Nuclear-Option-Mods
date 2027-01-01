@@ -24,6 +24,7 @@ namespace PB264Runtime
 {
     [BepInPlugin(PB264Config.PluginGuid, PB264Config.PluginName, PB264Config.PluginVersion)]
     [BepInDependency(PB264Config.BlueprinterGuid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class PB264Plugin : BaseUnityPlugin
     {
         public static PB264Plugin Instance { get; private set; }
