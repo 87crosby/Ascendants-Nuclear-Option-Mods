@@ -6,13 +6,16 @@ namespace MC36Runtime
 {
     public static class MC36HangarGuardRules
     {
+        /// <summary>The large hangar of the game itself (0.35; door 80 x 20 m, 79 m deep): the MC-36 fits in it (LargeHangar.cs).</summary>
+        public const string LargeHangarUnitKey = "hangar_large1";
+
         /// <summary>True when a hangar hides and refuses an aircraft: the switch is on, the aircraft key is "MC36" (ordinal) and the
-        /// hangar's unit key is not "hangar_xl" (a null or unknown key counts as a stock hangar). A null aircraft key never blocks.</summary>
+        /// hangar's unit key is neither "hangar_xl" nor "hangar_large1" (a null or unknown key counts as a stock hangar). A null aircraft key never blocks.</summary>
         public static bool Blocks(bool enabled, string hangarUnitKey, string aircraftKey)
         {
             if (!enabled) return false;
             if (!string.Equals(aircraftKey, MC36Config.DefinitionKey, StringComparison.Ordinal)) return false;
-            return !string.Equals(hangarUnitKey, MC36Config.XLHangarUnitKey, StringComparison.Ordinal);
+            return !string.Equals(hangarUnitKey, MC36Config.XLHangarUnitKey, StringComparison.Ordinal) && !string.Equals(hangarUnitKey, LargeHangarUnitKey, StringComparison.Ordinal);
         }
 
         /// <summary><paramref name="list"/> without the entries that <paramref name="drop"/> selects. Returns the SAME reference when

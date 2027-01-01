@@ -24,7 +24,7 @@ namespace PB264Runtime
         // ======================================================================================================
         public const string PluginGuid = "pb264.runtime";        // runtime.assembly.BepInPlugin.GUID
         public const string PluginName = "PB264.Runtime";        // assembly name (runtime.assembly.name)
-        public const string PluginVersion = "0.7.1";
+        public const string PluginVersion = "0.7.2";
         public const string HarmonyId = "pb264.runtime";         // runtime.assembly.harmony_id
         public const string DefinitionKey = PB264Names.DefinitionKey; // runtime.assembly.gate: UnitDefinition.jsonKey == "PB264"
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

@@ -7,7 +7,7 @@
     <AssemblyName>Y20.Runtime</AssemblyName>
     <OutputPath>D:\Y20-work\build\runtime\</OutputPath>
     <RootNamespace>Y20Runtime</RootNamespace>
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <AssemblyVersion>0.2.1.0</AssemblyVersion>
     <FileVersion>0.2.1.0</FileVersion>
     <InformationalVersion>0.2.1</InformationalVersion>

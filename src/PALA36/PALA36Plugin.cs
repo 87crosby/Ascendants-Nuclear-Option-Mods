@@ -113,6 +113,7 @@ namespace PALA36Runtime
                     Log.LogError($"PALA36: patch class {type.Name} not applied; that feature stays native. {e.GetType().Name}: {e.Message}");
                 }
             }
+            LargeHangar.Install(Harmony, m => Log.LogWarning(m));
             Log.LogInfo($"PALA36 runtime {PALA36Config.PluginVersion} active: {ok} patch classes applied, {failed} failed (Harmony id {PALA36Config.HarmonyId}).");
             PALA36TensorStick.LogPatchState();   // "TensorStick patched AeroPart.ApplyDamage" (smoke-case check; never throws)
         }

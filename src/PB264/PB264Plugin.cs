@@ -117,6 +117,7 @@ namespace PB264Runtime
                     Log.LogError($"PB264: patch class {type.Name} not applied; that feature stays native. {e.GetType().Name}: {e.Message}");
                 }
             }
+            LargeHangar.Install(Harmony, m => Log.LogWarning(m));
             Log.LogInfo($"PB264 runtime {PB264Config.PluginVersion} active: {ok} patch classes applied, {failed} failed (Harmony id {PB264Config.HarmonyId}).");
         }
 

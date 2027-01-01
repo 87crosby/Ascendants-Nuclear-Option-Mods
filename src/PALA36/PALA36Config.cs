@@ -22,7 +22,7 @@ namespace PALA36Runtime
         // ======================================================================================================
         public const string PluginGuid = "pala36.runtime";        // runtime.assembly.BepInPlugin.GUID
         public const string PluginName = "PALA36.Runtime";        // assembly name (runtime.assembly.name)
-        public const string PluginVersion = "0.5.1.0";          // level nose steering and primary structure tolerances on the 0.4.0 bundle
+        public const string PluginVersion = "0.5.2";          // level nose steering and primary structure tolerances on the 0.4.0 bundle
         public const string HarmonyId = "pala36.runtime";         // runtime.assembly.harmony_id
         public const string DefinitionKey = PALA36Names.DefinitionKey; // runtime.assembly.gate: UnitDefinition.jsonKey == "PALA36"
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

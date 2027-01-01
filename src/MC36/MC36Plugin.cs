@@ -121,6 +121,7 @@ namespace MC36Runtime
                     Log.LogError($"MC36: patch class {type.Name} not applied; that feature stays native. {e.GetType().Name}: {e.Message}");
                 }
             }
+            LargeHangar.Install(Harmony, m => Log.LogWarning(m));
             Log.LogInfo($"MC36 runtime {MC36Config.PluginVersion} active: {ok} patch classes applied, {failed} failed (Harmony id {MC36Config.HarmonyId}).");
             MC36TensorStick.LogPatchState();   // "TensorStick patched AeroPart.ApplyDamage" (smoke-case check; never throws)
             MC36HangarGuard.VerifyApplied();   // logs an error if a stock-hangar guard postfix is missing (never throws)

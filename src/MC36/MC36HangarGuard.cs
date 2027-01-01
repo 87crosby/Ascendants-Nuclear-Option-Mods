@@ -84,9 +84,9 @@ namespace MC36Runtime
             try
             {
                 XLHangarOnly = MC36Plugin.BindSwitch("Hangar", "XLHangarOnly", true,
-                    "MC-36 only: the MC-36 (14.1 m tall, 45.9 m span) does not fit the game's own hangars, so only XL-Hangar heavy hangars " +
+                    "MC-36 only: the MC-36 (14.1 m tall, 45.9 m span) does not fit the smaller hangars of the game, so only its large hangar (hangar_large1) and XL-Hangar " +
                     "(hangar_xl) list and spawn it; every other hangar (hangar_med, other stock hangars, carriers, ships, helipads) hides and " +
-                    "refuses it, for players and AI. Without XL-Hangar no airbase offers it. Mission air starts and mission-placed MC-36 " +
+                    "refuses it, for players and AI. A base with neither does not offer it. Mission air starts and mission-placed MC-36 " +
                     "aircraft are not affected. Off = native (a base without a working XL hangar spawns the MC-36 inside a stock hangar it " +
                     "does not fit).");
             }
@@ -103,12 +103,10 @@ namespace MC36Runtime
                     MC36Log.Info("hangar guard: off ([Hangar] XLHangarOnly = false). A base without a working XL hangar may spawn the MC-36 " +
                                  "inside a stock hangar it does not fit (14.1 m tall).");
                 else if (XLHangarLoaded)
-                    MC36Log.Info("hangar guard: on. Only XL-Hangar heavy hangars (hangar_xl) list and spawn the MC-36; every other hangar " +
+                    MC36Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) and XL-Hangar (hangar_xl) list and spawn the MC-36; every other hangar " +
                                  "hides and refuses it, for players and AI. XL-Hangar loaded. Mission air starts are not affected.");
                 else
-                    MC36Log.Warn("hangar guard: on, but XL-Hangar (" + MC36Config.XLHangarGuid + ") is not loaded, so no airbase offers the " +
-                                 "MC-36: it flies only from mission air starts and mission-placed aircraft. Install XL-Hangar, or set [Hangar] " +
-                                 "XLHangarOnly = false (the MC-36 then spawns inside stock hangars it does not fit).");
+                    MC36Log.Info("hangar guard: on. Only the game's large hangar (hangar_large1) lists and spawns the MC-36; every other hangar hides and refuses it, for players and AI. XL-Hangar is not installed and not needed.");
                 MC36Log.Info("hangar guard: other patch owners at startup: Hangar.GetAvailableAircraft [" + listOwners +
                              "], Hangar.CanSpawnAircraft [" + spawnOwners +
                              "], Hangar.TrySpawnAircraft [" + Owners(typeof(Hangar), "TrySpawnAircraft", out _) +
