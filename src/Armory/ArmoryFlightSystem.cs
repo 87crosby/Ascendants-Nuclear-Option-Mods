@@ -54,12 +54,16 @@ namespace ArmoryRuntime
             internal bool HasMemory;
             internal Unit LockedTarget;
             internal string Phase = "launch";
+            internal float FlareBlankUntil;
+            internal int FlaresRejected;
+            internal int FlareBlankCount;
         }
 
         internal static bool EnableCoreProfiles = true;
         internal static bool EnableEastNorthProfiles = true;
         internal static bool EnableSkewerEcm = true;
         internal static bool EnableIrccm = true;
+        internal static bool EnableEccm = true;
 
         static ManualLogSource log;
         static readonly ConditionalWeakTable<Missile, FlightState> States = new ConditionalWeakTable<Missile, FlightState>();
@@ -76,6 +80,9 @@ namespace ArmoryRuntime
             internal float LaunchRange;
             internal float Progress;
             internal float Offset;
+            internal float Seed;
+            internal bool HasSpec;
+            internal bool LoftAttempted;
             internal bool Eligible;
             internal bool HandedOff;
             internal bool DualPulseTriggered;
@@ -85,6 +92,15 @@ namespace ArmoryRuntime
             internal float BaseTurn;
             internal bool SnapApplied;
             internal bool SnapRestored;
+            internal float LastEvalStamp = -1f;
+            internal bool HojActive;
+            internal bool DualIrActive;
+            internal int HojTicks;
+            internal int DualIrTicks;
+            internal int ChaffRejected;
+            internal int PodJamsRejected;
+            internal float LastPodJamTime = -99f;
+            internal Unit LastPodJammer;
         }
 
         // Cached fast reflection accessors (validated once at Install)
@@ -101,6 +117,7 @@ namespace ArmoryRuntime
         static FieldInfo MotorTopSpeedField;
 
         static AccessTools.FieldRef<IRSeeker, float> IrFlareRejection;
+        static AccessTools.FieldRef<IRSeeker, float> IrFlareRejectionCurrent;
         static AccessTools.FieldRef<IRSeeker, GlobalPosition> IrKnownPos;
         static AccessTools.FieldRef<IRSeeker, Vector3> IrKnownVel;
         static AccessTools.FieldRef<IRSeeker, bool> IrAchievedLock;
@@ -110,9 +127,25 @@ namespace ArmoryRuntime
         static AccessTools.FieldRef<IRSeeker, float> IrTopSpeed;
         static AccessTools.FieldRef<IRSeeker, Missile> SeekerMissile;
         static AccessTools.FieldRef<MissileSeeker, Unit> SeekerTarget;
+        static Func<IRSeeker, Vector3, float> IrAspectCoef;
+        static Func<IRSeeker, float, float> IrRangeCoef;
+        static Func<IRSeeker, Vector3, float> IrBgBrightness;
+        static Action<IRSeeker> IrLoseLock;
 
         static AccessTools.FieldRef<ARHSeeker, float> ArhGuidanceDelay;
         static AccessTools.FieldRef<ARHSeeker, GlobalPosition> ArhKnownPos;
+        static AccessTools.FieldRef<ARHSeeker, Vector3> ArhKnownVel;
+        static AccessTools.FieldRef<ARHSeeker, bool> ArhHomeOnJam;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhJamTolerance;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhJamAccum;
+        static AccessTools.FieldRef<ARHSeeker, bool> ArhIsJammed;
+        static AccessTools.FieldRef<ARHSeeker, bool> ArhRadarLock;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhReturnStrength;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhTimeWithoutReturn;
+        static AccessTools.FieldRef<ARHSeeker, RadarParams> ArhRadarParams;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhMaxTrackAng;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhTermRange;
+        static AccessTools.FieldRef<ARHSeeker, float> ArhLastActiveAttempt;
 
         static AccessTools.FieldRef<ARMSeeker, GlobalPosition> ArmKnownPos;
         static AccessTools.FieldRef<ARMSeeker, Vector3> ArmKnownVel;
@@ -164,6 +197,7 @@ namespace ArmoryRuntime
                 SeekerMissile = AccessTools.FieldRefAccess<IRSeeker, Missile>("missile");
                 SeekerTarget = AccessTools.FieldRefAccess<MissileSeeker, Unit>("targetUnit");
                 IrFlareRejection = AccessTools.FieldRefAccess<IRSeeker, float>("flareRejectionBase");
+                IrFlareRejectionCurrent = AccessTools.FieldRefAccess<IRSeeker, float>("flareRejectionCurrent");
                 IrKnownPos = AccessTools.FieldRefAccess<IRSeeker, GlobalPosition>("knownPos");
                 IrKnownVel = AccessTools.FieldRefAccess<IRSeeker, Vector3>("knownVel");
                 IrAchievedLock = AccessTools.FieldRefAccess<IRSeeker, bool>("achievedLock");
@@ -171,9 +205,29 @@ namespace ArmoryRuntime
                 IrTargetField = AccessTools.FieldRefAccess<IRSeeker, IRSource>("IRTarget");
                 IrMaxLead = AccessTools.FieldRefAccess<IRSeeker, float>("maxLead");
                 IrTopSpeed = AccessTools.FieldRefAccess<IRSeeker, float>("topSpeed");
+                IrAspectCoef = (Func<IRSeeker, Vector3, float>)Delegate.CreateDelegate(
+                    typeof(Func<IRSeeker, Vector3, float>), AccessTools.Method(typeof(IRSeeker), "AspectCoef"));
+                IrRangeCoef = (Func<IRSeeker, float, float>)Delegate.CreateDelegate(
+                    typeof(Func<IRSeeker, float, float>), AccessTools.Method(typeof(IRSeeker), "RangeCoef"));
+                IrBgBrightness = (Func<IRSeeker, Vector3, float>)Delegate.CreateDelegate(
+                    typeof(Func<IRSeeker, Vector3, float>), AccessTools.Method(typeof(IRSeeker), "BackgroundBrightness"));
+                IrLoseLock = (Action<IRSeeker>)Delegate.CreateDelegate(
+                    typeof(Action<IRSeeker>), AccessTools.Method(typeof(IRSeeker), "LoseLock"));
 
                 ArhGuidanceDelay = AccessTools.FieldRefAccess<ARHSeeker, float>("guidanceDelay");
                 ArhKnownPos = AccessTools.FieldRefAccess<ARHSeeker, GlobalPosition>("knownPos");
+                ArhKnownVel = AccessTools.FieldRefAccess<ARHSeeker, Vector3>("knownVel");
+                ArhHomeOnJam = AccessTools.FieldRefAccess<ARHSeeker, bool>("homeOnJam");
+                ArhJamTolerance = AccessTools.FieldRefAccess<ARHSeeker, float>("jamTolerance");
+                ArhJamAccum = AccessTools.FieldRefAccess<ARHSeeker, float>("jamAccumulation");
+                ArhIsJammed = AccessTools.FieldRefAccess<ARHSeeker, bool>("isJammed");
+                ArhRadarLock = AccessTools.FieldRefAccess<ARHSeeker, bool>("radarLockEstablished");
+                ArhReturnStrength = AccessTools.FieldRefAccess<ARHSeeker, float>("returnStrength");
+                ArhTimeWithoutReturn = AccessTools.FieldRefAccess<ARHSeeker, float>("timeWithoutReturn");
+                ArhRadarParams = AccessTools.FieldRefAccess<ARHSeeker, RadarParams>("radarParameters");
+                ArhMaxTrackAng = AccessTools.FieldRefAccess<ARHSeeker, float>("maxTrackingAngle");
+                ArhTermRange = AccessTools.FieldRefAccess<ARHSeeker, float>("terminalRange");
+                ArhLastActiveAttempt = AccessTools.FieldRefAccess<ARHSeeker, float>("lastActiveTrackAttempt");
 
                 ArmKnownPos = AccessTools.FieldRefAccess<ARMSeeker, GlobalPosition>("knownPos");
                 ArmKnownVel = AccessTools.FieldRefAccess<ARMSeeker, Vector3>("knownVel");
@@ -207,6 +261,17 @@ namespace ArmoryRuntime
                     postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(IrInitPostfix)));
                 mainHarmony.Patch(AccessTools.Method(typeof(IRSeeker), nameof(IRSeeker.Seek)),
                     postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(IrSeekPostfix)));
+                mainHarmony.Patch(AccessTools.Method(typeof(IRSeeker), "IRSeeker_OnTargetFlare"),
+                    prefix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(IrOnTargetFlarePrefix)));
+
+                // Next-gen ARH ECCM patches (Doppler chaff discrimination, sidelobe blanking/DRFM jammer filtering, passive HOJ & dual-mode IIR backup)
+                mainHarmony.Patch(AccessTools.Method(typeof(ARHSeeker), "ARHSeeker_OnChaff"),
+                    prefix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(ArhOnChaffPrefix)),
+                    postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(ArhOnChaffPostfix)));
+                mainHarmony.Patch(AccessTools.Method(typeof(ARHSeeker), "ARHSeeker_OnJam"),
+                    prefix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(ArhOnJamPrefix)));
+                mainHarmony.Patch(AccessTools.Method(typeof(ARHSeeker), "GetRadarReturn"),
+                    postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(ArhGetRadarReturnPostfix)));
 
                 mainHarmony.Patch(AccessTools.Method(typeof(ARMSeeker), nameof(ARMSeeker.Initialize)),
                     postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(ArmInitPostfix)));
@@ -283,6 +348,15 @@ namespace ArmoryRuntime
                 if (EnableCoreProfiles && (pair.Key == "TU160_ALBM_bay12" || pair.Key == "TU160_ALBM_N20_bay12" || pair.Key == "TU160_ALBM_N20_bay2"))
                     if (!mount.info.description.Contains("Armory flight profile:"))
                         mount.info.description += " Armory flight profile: a steeper boost and extended ballistic coast on long shots, then a late terminal dive; closer shots use a lighter loft.";
+                if (EnableEccm && pair.Key.StartsWith("ARMORY_R77M", StringComparison.Ordinal))
+                    if (!mount.info.description.Contains("AESA ECCM"))
+                        mount.info.description += " Upgraded next-gen AESA ECCM: GaN burn-through, passive Home-on-Jam, Doppler chaff rejection, and two-way datalink.";
+                if (EnableEccm && (pair.Key.Contains("AAM58") || pair.Key.Contains("R37M")))
+                    if (!mount.info.description.Contains("Home-on-Jam"))
+                        mount.info.description += " Equipped with high-power AESA ECCM, passive Home-on-Jam, and Doppler chaff rejection.";
+                if (EnableIrccm && (pair.Key.Contains("IRMS4") || pair.Key.Contains("R74")))
+                    if (!mount.info.description.Contains("flare-blanking"))
+                        mount.info.description += " Equipped with dual-band IRCCM, sun glare rejection, and kinematic flare-blanking coast.";
             }
         }
 
@@ -393,6 +467,8 @@ namespace ArmoryRuntime
                 case FlightArchetype.RamrodBallistic:
                 case FlightArchetype.SkewerBoostGlide:
                 case FlightArchetype.LongbowVlraam:
+                case FlightArchetype.CoreGlaiveMAesa:
+                case FlightArchetype.CoreGlaiveArh:
                     return EnableCoreProfiles;
                 case FlightArchetype.FangIrccm:
                     return EnableIrccm;
@@ -434,7 +510,7 @@ namespace ArmoryRuntime
         }
 
         // =========================================================================
-        // 1. IR SEEKER (Fang, Verba Midge, Wren, Kite, Lark, Swift, Rill, Comet, Finch)
+        // 1. IR SEEKER (Fang, Verba Midge, Wren, Kite, Lark, Swift, Rill, Comet, Finch, Sidearm, Quickdraw, IRIS-T, ASRAAM, MICA-IR, Mistral, Stinger, TY-90)
         // =========================================================================
         static void IrInitPrefix(IRSeeker __instance)
         {
@@ -459,19 +535,113 @@ namespace ArmoryRuntime
             }
         }
 
+        // Authentic multi-layer IRCCM flare evaluation:
+        //   - Multi-spectral sun/background glare rejection (2-color UV/IR & IIR seekers)
+        //   - IIR Focal-Plane Array (FPA) close-range pixel spatial discrimination + aerodynamic skin-heat floor
+        //   - Kinematic/Spatial Flare-Blanking Gate: modern/next-gen IIR seekers refuse to chase decelerating flares,
+        //     instead entering a brief inertial/LOAL coast while the flare clears the IFOV before re-acquiring the aircraft.
+        static bool IrOnTargetFlarePrefix(IRSeeker __instance, IRSource source)
+        {
+            if (!EnableIrccm) return true;
+            var m = SeekerMissile(__instance);
+            if (!Owned(m) || !States.TryGetValue(m, out var f) || f.Failed || f.Spec == null || f.Spec.IrCcm == null)
+                return true;
+            var ccm = f.Spec.IrCcm;
+            if (ccm.DazzleDecay <= 0f && ccm.BgRejection <= 0f && !ccm.ImagingFpa && !ccm.FlareBlanking)
+                return true;
+
+            try
+            {
+                if (m.targetID.NotValid || source == null || source.transform == null)
+                    return false;
+
+                var curIr = IrTargetField(__instance);
+                if (curIr == null || curIr.transform == null)
+                {
+                    // Currently in flare-blanking coast: continuous dense flares modestly extend blanking without NRE
+                    if (Time.time < f.FlareBlankUntil)
+                        f.FlareBlankUntil = Mathf.Min(f.FlareBlankUntil + 0.10f, Time.time + 1.6f);
+                    return false;
+                }
+                if (curIr.flare) return false;
+
+                Vector3 mPos = __instance.transform.position;
+                Vector3 tPos = curIr.transform.position;
+                float dist = FastMath.Distance(mPos, tPos);
+                float rangeCoef = IrRangeCoef(__instance, dist);
+                Vector3 toTarget = FastMath.NormalizedDirection(mPos, tPos);
+                Vector3 flareToTarget = FastMath.NormalizedDirection(source.transform.position, tPos);
+                float angleFactor = Mathf.Clamp01(1f - Mathf.Abs(Vector3.Dot(toTarget, flareToTarget)));
+
+                float aspectCoef = IrAspectCoef(__instance, toTarget);
+                if (ccm.ImagingFpa)
+                    aspectCoef = Mathf.Max(aspectCoef, 0.45f); // LWIR/MWIR FPA tracks heated airframe skin even head-on/beam
+
+                float bgBrightness = Mathf.Clamp01(IrBgBrightness(__instance, toTarget)) * 2f * (1f - ccm.BgRejection);
+                float targetThreshold = (curIr.intensity * (1f + aspectCoef)) / Mathf.Max(0.05f, rangeCoef + bgBrightness);
+
+                float effRej = Mathf.Max(1f, IrFlareRejectionCurrent(__instance));
+                if (ccm.ImagingFpa)
+                {
+                    // Inside 3.5 km, the aircraft spans multiple FPA pixels and separates sharply from point-source flares
+                    float fpaResBonus = 1f + 0.85f * ArmoryFlightProfiles.Clamp01((3500f - dist) / 2500f);
+                    effRej *= fpaResBonus;
+                }
+
+                float dazzle = IrDazzleAmount(__instance) + (1f + angleFactor) / effRej;
+                IrDazzleAmount(__instance) = dazzle;
+                f.FlaresRejected++;
+
+                if (dazzle > targetThreshold)
+                {
+                    if (ccm.FlareBlanking)
+                    {
+                        // Refuse to lock onto the decelerating flare: blank FOV temporarily and coast on INS/LOAL
+                        IrTargetField(__instance) = null;
+                        f.FlareBlankUntil = Time.time + (ccm.LoalDatalink ? 0.90f : 1.15f);
+                        f.FlareBlankCount++;
+                        IrDazzleAmount(__instance) = targetThreshold * 0.55f;
+                        f.Phase = "irccm-flare-blank";
+                    }
+                    else
+                    {
+                        IrLoseLock(__instance);
+                        IrTargetField(__instance) = source;
+                        f.Phase = "ir-spoofed";
+                    }
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                log?.LogError("[Armory IRCCM] Flare evaluation error: " + ex);
+                return true;
+            }
+        }
+
         static void IrSeekPostfix(IRSeeker __instance)
         {
             var m = SeekerMissile(__instance);
             if (!Owned(m) || !States.TryGetValue(m, out var f) || f.Failed) return;
             try
             {
+                var ccm = EnableIrccm ? f.Spec.IrCcm : null;
+
+                // Continuous IFOV dazzle decay once flares leave the seeker's instantaneous field of view
+                if (ccm != null && ccm.DazzleDecay > 0f)
+                {
+                    float d = IrDazzleAmount(__instance);
+                    if (d > 0f)
+                        IrDazzleAmount(__instance) = Mathf.Max(0f, d - ccm.DazzleDecay * Time.fixedDeltaTime);
+                }
+
                 // Relax TVC snap boost cleanly once off-rail turn window completes
                 if (f.SnapApplied && !f.SnapRestored && m.timeSinceSpawn >= f.Spec.TvcSnapSeconds)
                 {
                     Torque(m) = f.BaseTorque;
                     TurnRate(m) = f.BaseTurn;
                     f.SnapRestored = true;
-                    f.Phase = "ir-track";
+                    if (f.Phase == "tvc-snap") f.Phase = "ir-track";
                 }
 
                 // Anti-missile & close-in CPA proximity intercept (IRIS-T, AIM-9X Blk III, Stinger ATAS, TY-90 Sky Swallow)
@@ -491,14 +661,20 @@ namespace ArmoryRuntime
                     }
                 }
 
-                // AIM-9X Block II/III / IRIS-T / ASRAAM / MICA-IR LOAL datalink assist: ONLY intervenes when IR seeker has no live IRTarget lock!
-                // Computes proper lead intercept via TargetCalc and re-acquires IRTarget once target enters gimbal cone.
-                bool supportsLoal = f.Spec.Archetype == FlightArchetype.WestAim9xLoal ||
+                bool blanked = Time.time < f.FlareBlankUntil;
+                if (blanked)
+                {
+                    f.Phase = "irccm-flare-blank";
+                }
+
+                // 2-Way LOAL datalink & post-blanking re-acquisition (AIM-9X Blk II/III, IRIS-T, ASRAAM, MICA-IR NG, PL-10/E, Rill)
+                bool supportsLoal = (ccm != null && ccm.LoalDatalink) ||
+                                    f.Spec.Archetype == FlightArchetype.WestAim9xLoal ||
                                     f.Spec.Archetype == FlightArchetype.WestAim9xBlk3 ||
                                     f.Spec.Archetype == FlightArchetype.EuroIrisTHobs ||
                                     f.Spec.Archetype == FlightArchetype.EuroAsraamSprint ||
                                     f.Spec.Archetype == FlightArchetype.EuroMicaIrSilent;
-                if (supportsLoal && m.timeSinceSpawn >= 0.20f)
+                if (!blanked && supportsLoal && m.timeSinceSpawn >= 0.20f)
                 {
                     var curIr = IrTargetField(__instance);
                     if (curIr == null || curIr.transform == null)
@@ -517,7 +693,7 @@ namespace ArmoryRuntime
                             m.SetAimpoint(aim, vel);
                             f.Phase = "loal-datalink";
 
-                            float reacquireCone = f.Spec.Archetype == FlightArchetype.EuroIrisTHobs ? 75f : 65f;
+                            float reacquireCone = (f.Spec.Archetype == FlightArchetype.EuroIrisTHobs || f.Spec.Archetype == FlightArchetype.WestAim9xBlk3) ? 75f : 68f;
                             Vector3 toTgt = target.transform.position - m.transform.position;
                             if (toTgt.sqrMagnitude > 1f && Vector3.Angle(m.transform.forward, toTgt) <= reacquireCone &&
                                 target.HasIRSignature() && TargetCalc.LineOfSight(m.transform, target.transform, 100f))
@@ -528,14 +704,40 @@ namespace ArmoryRuntime
                                     IrTargetField(__instance) = src;
                                     SeekerTarget(__instance) = target;
                                     m.SetTarget(target);
-                                    f.Phase = "loal-locked";
+                                    f.Phase = f.FlareBlankCount > 0 ? "irccm-reacquired" : "loal-locked";
                                 }
                             }
                         }
                     }
-                    else if (f.SnapRestored)
+                    else if (f.SnapRestored && !curIr.flare && f.Phase != "irccm-reacquired")
                     {
                         f.Phase = "ir-track";
+                    }
+                }
+                else if (!blanked && ccm != null && ccm.FlareBlanking && !supportsLoal && m.timeSinceSpawn >= 0.25f)
+                {
+                    // Pure onboard optical re-acquisition after flare-blanking coast (Fang R-74M2, Mistral 3) — NO external datalink
+                    var curIr = IrTargetField(__instance);
+                    if (curIr == null || curIr.transform == null)
+                    {
+                        var target = SeekerTarget(__instance) ?? f.LockedTarget;
+                        if (target != null && !target.disabled && target.HasIRSignature())
+                        {
+                            float opticalCone = ccm.ImagingFpa ? 52f : 45f;
+                            Vector3 toTgt = target.transform.position - m.transform.position;
+                            if (toTgt.sqrMagnitude > 1f && Vector3.Angle(m.transform.forward, toTgt) <= opticalCone &&
+                                TargetCalc.LineOfSight(m.transform, target.transform, 100f))
+                            {
+                                var src = target.GetIRSource();
+                                if (src != null && !src.flare)
+                                {
+                                    IrTargetField(__instance) = src;
+                                    SeekerTarget(__instance) = target;
+                                    m.SetTarget(target);
+                                    f.Phase = "irccm-reacquired";
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -544,7 +746,7 @@ namespace ArmoryRuntime
                                       f.Spec.Archetype == FlightArchetype.EuroAsraamSprint ||
                                       f.Spec.Archetype == FlightArchetype.EuroMicaIrSilent ||
                                       f.Spec.Archetype == FlightArchetype.WestAim9xBlk3;
-                if (supportsIrLoft && m.timeSinceSpawn >= 0.45f)
+                if (!blanked && supportsIrLoft && m.timeSinceSpawn >= 0.45f)
                 {
                     var known = IrKnownPos(__instance);
                     Vector3 delta = known - m.GlobalPosition();
@@ -561,7 +763,7 @@ namespace ArmoryRuntime
                         m.SetAimpoint(aim, TargetVelocity(m));
                         f.Phase = "ir-loft";
                     }
-                    else if (f.Phase != "loal-datalink" && f.Phase != "loal-locked")
+                    else if (f.Phase != "loal-datalink" && f.Phase != "loal-locked" && f.Phase != "irccm-reacquired")
                     {
                         f.Phase = "ir-terminal";
                     }
@@ -571,15 +773,225 @@ namespace ArmoryRuntime
         }
 
         // =========================================================================
-        // 2. ARH SEEKER (Longbow, Tempest, Aurora, Nimbus, Cirrus, Torrent, Squall, Vega)
+        // 2. ARH SEEKER (Core, East, West, Europe, Gap — Loft, Dual-Pulse, Ramjet & Next-Gen ECCM)
         // =========================================================================
+        static ArhFlight GetOrCreateArhFlight(ARHSeeker seeker)
+        {
+            if (seeker == null) return null;
+            if (ArhStates.TryGetValue(seeker, out var existing)) return existing;
+            var m = seeker.GetComponent<Missile>();
+            var flight = new ArhFlight { Missile = m };
+            if (Owned(m) && ArmoryFlightProfiles.TryGet(m.definition.jsonKey, out var spec) && EnabledFor(spec))
+            {
+                flight.Spec = spec;
+                flight.HasSpec = true;
+                flight.Seed = (m.persistentID.Id % 127) * 0.37f;
+                flight.BaseTorque = Torque(m);
+                flight.BaseTurn = TurnRate(m);
+                var motors = MotorsField.GetValue(m) as Array;
+                if (motors != null && motors.Length > 0 && motors.GetValue(motors.Length - 1) != null)
+                    flight.SavedThrust = (float)MotorThrustField.GetValue(motors.GetValue(motors.Length - 1));
+            }
+            ArhStates.Add(seeker, flight);
+            return flight;
+        }
+
         public static float GetGateIntensity(IRadarReturn target, ARHSeeker seeker)
         {
             var m = seeker.GetComponent<Missile>();
             if (m != null && m.definition != null && ArmoryFlightProfiles.TryGet(m.definition.jsonKey, out var spec)
-                && EnabledFor(spec) && spec.CloseRangeEccm)
+                && EnabledFor(spec) && spec.CloseRangeEccm && EnableEccm)
                 return 0f;
             return target.GetECMIntensity();
+        }
+
+        // Doppler Velocity-Gate & Monopulse Chaff Discrimination:
+        // Stationary blooming chaff clouds separate rapidly in Doppler shift from a moving aircraft unless the aircraft
+        // executes a true 90-degree beam/notch. Scales chaff jam accumulation realistically by ECCM tier & radial speed.
+        static void ArhOnChaffPrefix(ARHSeeker __instance, out float __state)
+        {
+            __state = __instance != null ? ArhJamAccum(__instance) : 0f;
+        }
+
+        static void ArhOnChaffPostfix(ARHSeeker __instance, RadarChaff source, float __state)
+        {
+            if (!EnableEccm || __instance == null) return;
+            var flight = GetOrCreateArhFlight(__instance);
+            if (flight == null || !flight.HasSpec || flight.Spec.ArhEccm == null) return;
+            float rej = flight.Spec.ArhEccm.ChaffRejection;
+            if (rej <= 0f) return;
+
+            float after = ArhJamAccum(__instance);
+            float delta = after - __state;
+            if (delta <= 0f) return;
+
+            // Pulse-Doppler velocity gate: strong rejection when target has high radial closing/opening speed,
+            // opening up realistically when target executes a perpendicular 90-degree notch (|vRad| < 35 m/s).
+            float notchScale = 1.0f;
+            var target = SeekerTarget(__instance);
+            if (target != null && target.rb != null)
+            {
+                Vector3 toTgt = target.transform.position - __instance.transform.position;
+                if (toTgt.sqrMagnitude > 1f)
+                {
+                    float vRad = Mathf.Abs(Vector3.Dot(toTgt.normalized, target.rb.linearVelocity));
+                    notchScale = Mathf.Lerp(1.0f, 0.35f, ArmoryFlightProfiles.Clamp01((vRad - 25f) / 65f));
+                }
+            }
+            float attenuated = delta * (1f - rej) * notchScale;
+            ArhJamAccum(__instance) = Mathf.Clamp01(__state + attenuated);
+            flight.ChaffRejected++;
+        }
+
+        // LPI Frequency-Hopping, Beam-Referenced Pencil-Beam Sidelobe Blanking, DRFM Rejection & Escort-Hijack Immunity:
+        static bool ArhOnJamPrefix(ARHSeeker __instance, Unit.JamEventArgs e)
+        {
+            if (!EnableEccm || __instance == null || e.jammingUnit == null) return true;
+            var flight = GetOrCreateArhFlight(__instance);
+            if (flight == null || !flight.HasSpec || flight.Spec.ArhEccm == null) return true;
+            var eccm = flight.Spec.ArhEccm;
+            if (eccm.JamRejection <= 0f && !eccm.PassiveHoj) return true;
+
+            var m = flight.Missile;
+            if (!Owned(m)) return true;
+
+            Vector3 toJammer = e.jammingUnit.GlobalPosition() - m.GlobalPosition();
+            if (!Finite(toJammer) || toJammer.sqrMagnitude < 1f) return false;
+            float gimbalAngle = Vector3.Angle(toJammer, m.transform.forward);
+            if (gimbalAngle > ArhMaxTrackAng(__instance)) return false;
+
+            var curTarget = SeekerTarget(__instance);
+            float sidelobeFactor = 1f;
+            // Beam-referenced AESA sidelobe blanking: an electronically steered pencil beam points at the tracked target,
+            // nulling off-beam standoff escort jammers even when the missile is lofting or pulling lead!
+            if (curTarget != null && !curTarget.disabled && curTarget != e.jammingUnit)
+            {
+                Vector3 toTarget = curTarget.GlobalPosition() - m.GlobalPosition();
+                float offBeam = toTarget.sqrMagnitude > 1f ? Vector3.Angle(toTarget, toJammer) : gimbalAngle;
+                float mainLobe = eccm.JamRejection >= 0.80f ? 8f : (eccm.JamRejection >= 0.70f ? 10f : (eccm.JamRejection >= 0.60f ? 13f : 20f));
+                if (offBeam > mainLobe)
+                    sidelobeFactor = eccm.JamRejection >= 0.80f ? 0.05f : (eccm.JamRejection >= 0.70f ? 0.08f : 0.12f);
+            }
+
+            float atten = e.jamAmount * (1f - eccm.JamRejection) * sidelobeFactor;
+            ArhJamAccum(__instance) = Mathf.Min(1.05f, ArhJamAccum(__instance) + atten);
+            m.RecordDamage(e.jammingUnit.persistentID, 0.01f);
+            flight.LastPodJamTime = Time.time;
+            flight.LastPodJammer = e.jammingUnit;
+            flight.PodJamsRejected++;
+
+            if (ArhJamAccum(__instance) < ArhJamTolerance(__instance))
+                return false;
+
+            if (!ArhHomeOnJam(__instance))
+                return false;
+
+            var rp = ArhRadarParams(__instance);
+            bool hasActiveReturn = ArhReturnStrength(__instance) >= rp.minSignal;
+            bool hasTwoWayDl = eccm.TwoWayDatalink && curTarget != null && !curTarget.disabled &&
+                               m.NetworkHQ != null && m.NetworkHQ.IsTargetPositionAccurate(curTarget, 2000f);
+
+            // Never let a standoff escort jammer hijack an AESA / 2-way datalink missile off a live tracked primary target!
+            if (curTarget != null && !curTarget.disabled && curTarget != e.jammingUnit &&
+                (hasActiveReturn || hasTwoWayDl))
+            {
+                return false;
+            }
+
+            // Legitimate Home-on-Jam acquisition: either the primary target itself is blasting JammingPod pulses
+            // or the primary track is completely lost and the seeker switches cleanly onto the jamming emitter.
+            if (curTarget != e.jammingUnit)
+            {
+                SeekerTarget(__instance) = e.jammingUnit;
+                m.SetTarget(e.jammingUnit);
+            }
+            ArhKnownPos(__instance) = e.jammingUnit.GlobalPosition();
+            if (e.jammingUnit.rb) ArhKnownVel(__instance) = e.jammingUnit.rb.linearVelocity;
+
+            // Avoid stock radarLockEstablished=false thrash every 0.2 s while homing inside terminal range
+            if (toJammer.magnitude <= ArhTermRange(__instance))
+                ArhRadarLock(__instance) = true;
+            if (!hasActiveReturn)
+            {
+                flight.HojActive = true;
+                flight.HojTicks++;
+            }
+            return false;
+        }
+
+        // True Passive Home-on-Jam (vs Aircraft RadarJammer ecmIntensity & JammingPod) + Dual-Mode Terminal IIR Backup:
+        // Strictly respects Earth horizon and terrain occlusion!
+        static void ArhGetRadarReturnPostfix(ARHSeeker __instance, ref float __result)
+        {
+            if (!EnableEccm || __instance == null) return;
+            var flight = GetOrCreateArhFlight(__instance);
+            if (flight == null || !flight.HasSpec || flight.Spec.ArhEccm == null) return;
+            var eccm = flight.Spec.ArhEccm;
+            if (!eccm.PassiveHoj && eccm.DualModeIrRange <= 0f) return;
+
+            var m = flight.Missile;
+            if (!Owned(m)) return;
+            var rp = ArhRadarParams(__instance);
+            float stamp = ArhLastActiveAttempt(__instance);
+
+            if (stamp == flight.LastEvalStamp)
+            {
+                // Cached tick inside the 0.5 s radar interval: preserve current passive/dual-mode return if active
+                if ((flight.HojActive || flight.DualIrActive) && __result < rp.minSignal)
+                    __result = rp.minSignal + (flight.DualIrActive ? 0.45f : 0.35f);
+                return;
+            }
+
+            flight.LastEvalStamp = stamp;
+            flight.HojActive = false;
+            flight.DualIrActive = false;
+
+            // Healthy active radar burn-through (>= minSignal) needs no passive fallback
+            if (__result >= rp.minSignal) return;
+
+            var target = SeekerTarget(__instance);
+            if (target == null || target.disabled) return;
+
+            GlobalPosition mPos = m.GlobalPosition();
+            GlobalPosition tPos = target.GlobalPosition();
+            Vector3 delta = tPos - mPos;
+            if (!Finite(delta)) return;
+            float dist = delta.magnitude;
+            if (dist > rp.maxRange) return;
+
+            float angle = Vector3.Angle(m.transform.forward, target.transform.position - m.transform.position);
+            if (angle > ArhMaxTrackAng(__instance)) return;
+
+            // Strictly enforce Earth radar horizon and terrain line-of-sight (never override genuine -1f occlusion!)
+            float horizon = Mathf.Sqrt(1.2742E7f * Mathf.Max(0f, mPos.y)) + Mathf.Sqrt(1.2742E7f * Mathf.Max(0f, tPos.y));
+            if (horizon < dist || !TargetCalc.LineOfSight(m.transform, target.transform, 10f)) return;
+
+            // 1. Passive Home-on-Jam: when active radar is blinded by heavy RadarJammer (ret - ecm < minSignal, often negative!)
+            //    or JammingPod pulses, lock passively onto the target's RF emission!
+            if (eccm.PassiveHoj)
+            {
+                float targetEcm = (target is IRadarReturn rr) ? rr.GetECMIntensity() : 0f;
+                bool podJammedByTarget = Time.time < flight.LastPodJamTime + 2.5f && flight.LastPodJammer == target;
+                if (targetEcm > 0.5f || podJammedByTarget)
+                {
+                    __result = rp.minSignal + 0.35f;
+                    flight.HojActive = true;
+                    flight.HojTicks++;
+                    ArhTimeWithoutReturn(__instance) = 0f;
+                    return;
+                }
+            }
+
+            // 2. Dual-Mode Terminal IIR Backup (Peregrine, AIM-260A JATM, PL-16, PL-17, PL-21, AFLRW):
+            //    Inside close terminal range, if RF is completely blacked out (stealth + notch + clutter + chaff),
+            //    passive imaging-IR terminal homing takes over as long as the target has LOS and IR signature!
+            if (eccm.DualModeIrRange > 0f && dist <= eccm.DualModeIrRange && target.HasIRSignature())
+            {
+                __result = rp.minSignal + 0.45f;
+                flight.DualIrActive = true;
+                flight.DualIrTicks++;
+                ArhTimeWithoutReturn(__instance) = 0f;
+            }
         }
 
         public static IEnumerable<CodeInstruction> EccmTranspiler(IEnumerable<CodeInstruction> instructions)
@@ -602,15 +1014,28 @@ namespace ArmoryRuntime
 
         public static void ArhBeforeSeek(ARHSeeker __instance)
         {
-            if (ArhStates.TryGetValue(__instance, out _)) return;
-            var m = __instance.GetComponent<Missile>();
-            var flight = new ArhFlight { Missile = m };
-            if (!Owned(m) || !ArmoryFlightProfiles.TryGet(m.definition.jsonKey, out var spec) || !EnabledFor(spec) || spec.LoftMinRange <= 0f)
+            var flight = GetOrCreateArhFlight(__instance);
+            if (flight == null || !flight.HasSpec || flight.LoftAttempted) return;
+            var m = flight.Missile;
+            var spec = flight.Spec;
+            if (!Owned(m)) { flight.LoftAttempted = true; return; }
+
+            var target = SeekerTarget(__instance);
+            if (target != null && flight.Target == null) flight.Target = target;
+
+            if ((spec.Archetype == FlightArchetype.EuroMicaRfTvc || spec.Archetype == FlightArchetype.WestPeregrineSacm) &&
+                !flight.SnapApplied && spec.TvcSnapSeconds > 0f && spec.TvcTorqueBoost > 1f)
             {
-                ArhStates.Add(__instance, flight);
+                Torque(m) = flight.BaseTorque * spec.TvcTorqueBoost;
+                TurnRate(m) = flight.BaseTurn * Mathf.Min(1.18f, spec.TvcTorqueBoost);
+                flight.SnapApplied = true;
+            }
+
+            if (spec.LoftMinRange <= 0f)
+            {
+                flight.LoftAttempted = true;
                 return;
             }
-            var target = SeekerTarget(__instance);
             if (!(target is Aircraft) || m.targetID.Id != target.persistentID.Id || m.NetworkHQ == null ||
                 !m.NetworkHQ.TryGetKnownPosition(target, out GlobalPosition known))
                 return;
@@ -620,26 +1045,13 @@ namespace ArmoryRuntime
             float range = delta.magnitude;
             delta.y = 0f;
             if (!ArmoryFlightProfiles.Finite(range) || range <= 0f || delta.magnitude < 1f) return;
-            flight.Spec = spec;
             flight.Target = target;
             flight.Launch = launch;
             flight.Direction = delta.normalized;
             flight.HorizontalRange = delta.magnitude;
             flight.LaunchRange = range;
             flight.Eligible = true;
-            flight.BaseTorque = Torque(m);
-            flight.BaseTurn = TurnRate(m);
-            var motors = MotorsField.GetValue(m) as Array;
-            if (motors != null && motors.Length > 0 && motors.GetValue(motors.Length - 1) != null)
-                flight.SavedThrust = (float)MotorThrustField.GetValue(motors.GetValue(motors.Length - 1));
-            if ((spec.Archetype == FlightArchetype.EuroMicaRfTvc || spec.Archetype == FlightArchetype.WestPeregrineSacm) &&
-                spec.TvcSnapSeconds > 0f && spec.TvcTorqueBoost > 1f)
-            {
-                Torque(m) = flight.BaseTorque * spec.TvcTorqueBoost;
-                TurnRate(m) = flight.BaseTurn * Mathf.Min(1.18f, spec.TvcTorqueBoost);
-                flight.SnapApplied = true;
-            }
-            ArhStates.Add(__instance, flight);
+            flight.LoftAttempted = true;
             if (spec.Archetype == FlightArchetype.LongbowVlraam || spec.Archetype == FlightArchetype.EastArhVlraam ||
                 spec.Archetype == FlightArchetype.WestAflrwUltra)
                 ArhGuidanceDelay(__instance) = 0f;
@@ -677,11 +1089,11 @@ namespace ArmoryRuntime
 
         public static void ArhAfterSeek(ARHSeeker __instance)
         {
-            if (!ArhStates.TryGetValue(__instance, out var flight) || !flight.Eligible || flight.Spec == null) return;
+            if (!ArhStates.TryGetValue(__instance, out var flight) || !flight.HasSpec || flight.Spec == null) return;
             var m = flight.Missile;
             if (!Owned(m)) return;
 
-            // Relax MICA-RF off-rail TVC dogfight boost cleanly once snap window ends
+            // Relax MICA-RF / Peregrine off-rail TVC dogfight boost cleanly once snap window ends
             if (flight.SnapApplied && !flight.SnapRestored && m.timeSinceSpawn >= flight.Spec.TvcSnapSeconds)
             {
                 Torque(m) = flight.BaseTorque;
@@ -689,19 +1101,47 @@ namespace ArmoryRuntime
                 flight.SnapRestored = true;
             }
 
+            var target = SeekerTarget(__instance) ?? flight.Target;
             float dist = (ArhKnownPos(__instance) - m.GlobalPosition()).magnitude;
+
+            // Two-way networked datalink resilience: if active radar was momentarily blanked mid-course while
+            // friendly HQ/AWACS still maintains an accurate track, keep knownPos refreshed cleanly.
+            if (EnableEccm && flight.Spec.ArhEccm != null && flight.Spec.ArhEccm.TwoWayDatalink &&
+                !ArhRadarLock(__instance) && target != null && !target.disabled && m.NetworkHQ != null &&
+                m.NetworkHQ.IsTargetPositionAccurate(target, 1500f) &&
+                m.NetworkHQ.TryGetKnownPosition(target, out GlobalPosition hqPos))
+            {
+                ArhKnownPos(__instance) = hqPos;
+                if (target.rb) ArhKnownVel(__instance) = target.rb.linearVelocity;
+            }
+
+            // Realistic passive angle-only Home-on-Jam angular jitter: HOJ tracks jammer bearing reliably but
+            // lacks active range-rate precision until AESA burn-through takes back over!
+            if (EnableEccm && flight.HojActive && dist > 600f)
+            {
+                float jitterMag = Mathf.Min(35f, 5f + dist * 0.0011f);
+                float t = Time.time * 2.2f + flight.Seed;
+                Vector3 right = Vector3.Cross(Vector3.up, m.transform.forward);
+                if (right.sqrMagnitude < 0.01f) right = m.transform.right;
+                right.Normalize();
+                Vector3 up = Vector3.Cross(m.transform.forward, right).normalized;
+                GlobalPosition hojAim = Aimpoint(m) + (right * Mathf.Sin(t) + up * Mathf.Cos(t * 0.73f)) * jitterMag;
+                hojAim.y = Mathf.Max(0f, hojAim.y);
+                m.SetAimpoint(hojAim, TargetVelocity(m) * 0.65f);
+            }
 
             // Peregrine / SACM hard-kill anti-missile & close-in CPA proximity intercept
             if (flight.Spec.Archetype == FlightArchetype.WestPeregrineSacm && flight.Spec.ProxyAirRadius > 0f)
             {
-                var tgt = SeekerTarget(__instance) ?? flight.Target;
-                if (tgt != null && (tgt is Missile || tgt is Aircraft) &&
-                    ShouldProxyDetonate(m, tgt, flight.Spec.ProxyAirRadius, out Vector3 d))
+                if (target != null && (target is Missile || target is Aircraft) &&
+                    ShouldProxyDetonate(m, target, flight.Spec.ProxyAirRadius, out Vector3 d))
                 {
                     m.Detonate(-d.normalized, false, false);
                     return;
                 }
             }
+
+            if (!flight.Eligible) return;
 
             // MBDA Meteor, PL-21 Aurora/Nimbus ramjets & AFLRW extreme-range upper-atmosphere cruise sustain
             if (flight.Spec.Archetype == FlightArchetype.EuroMeteorRamjet && m.timeSinceSpawn > 4.0f && m.rb)
@@ -2785,18 +3225,27 @@ namespace ArmoryRuntime
             if (!m) return "{\"phase\":\"none\"}";
             if (States.TryGetValue(m, out var f))
             {
+                var ir = m.GetComponent<IRSeeker>();
+                float daz = ir != null ? IrDazzleAmount(ir) : 0f;
+                bool onFlare = ir != null && IrTargetField(ir) != null && IrTargetField(ir).flare;
                 return "{" + string.Format(CultureInfo.InvariantCulture,
-                    "\"archetype\":\"{0}\",\"phase\":\"{1}\",\"progress\":{2:R},\"loft\":{3:R},\"sideOffset\":{4:R},\"sprint\":{5},\"jamEvents\":{6},\"failed\":{7}",
+                    "\"archetype\":\"{0}\",\"phase\":\"{1}\",\"progress\":{2:R},\"loft\":{3:R},\"sideOffset\":{4:R},\"sprint\":{5},\"jamEvents\":{6},\"flaresRej\":{7},\"flareBlanks\":{8},\"dazzle\":{9:F2},\"onFlare\":{10},\"failed\":{11}",
                     f.Spec.Archetype, f.Phase, f.Progress, f.LastLoft, f.SideOffset,
-                    f.SprintActive ? "true" : "false", f.JamEvents, f.Failed ? "true" : "false") + "}";
+                    f.SprintActive ? "true" : "false", f.JamEvents,
+                    f.FlaresRejected, f.FlareBlankCount, daz, onFlare ? "true" : "false",
+                    f.Failed ? "true" : "false") + "}";
             }
             var arh = m.GetComponent<ARHSeeker>();
-            if (arh && ArhStates.TryGetValue(arh, out var af) && af.Eligible)
+            if (arh && ArhStates.TryGetValue(arh, out var af) && af.HasSpec)
             {
-                string phase = af.HandedOff ? "handoff" : (af.Offset > 0f ? "loft" : "direct");
+                string phase = af.DualIrActive ? "eccm-dual-ir" : (af.HojActive ? "eccm-hoj" : (af.HandedOff ? "handoff" : (af.Offset > 0f ? "loft" : "direct")));
                 return "{" + string.Format(CultureInfo.InvariantCulture,
-                    "\"archetype\":\"{0}\",\"phase\":\"{1}\",\"progress\":{2:R},\"loft\":{3:R},\"dualPulse\":{4}",
-                    af.Spec.Archetype, phase, af.Progress, af.Offset, af.DualPulseTriggered ? "true" : "false") + "}";
+                    "\"archetype\":\"{0}\",\"phase\":\"{1}\",\"progress\":{2:R},\"loft\":{3:R},\"dualPulse\":{4},\"hoj\":{5},\"hojTicks\":{6},\"dualIr\":{7},\"dualIrTicks\":{8},\"chaffRej\":{9},\"podJamsRej\":{10},\"jamAccum\":{11:F2},\"isJammed\":{12}",
+                    af.Spec.Archetype, phase, af.Progress, af.Offset, af.DualPulseTriggered ? "true" : "false",
+                    af.HojActive ? "true" : "false", af.HojTicks,
+                    af.DualIrActive ? "true" : "false", af.DualIrTicks,
+                    af.ChaffRejected, af.PodJamsRejected,
+                    ArhJamAccum(arh), ArhIsJammed(arh) ? "true" : "false") + "}";
             }
             return "{\"phase\":\"native\"}";
         }

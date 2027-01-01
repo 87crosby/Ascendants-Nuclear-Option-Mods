@@ -20,7 +20,7 @@ namespace ArmoryRuntime
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class ArmoryPlugin : BaseUnityPlugin
     {
-        public const string Guid = "local.armory", Version = "2.7.1";
+        public const string Guid = "local.armory", Version = "2.7.2";
         internal static ManualLogSource Log;
         static ArmoryPlugin instance;
         static bool applied;
@@ -44,7 +44,9 @@ namespace ArmoryRuntime
                 ArmoryFlightSystem.EnableSkewerEcm = !baseline && Config.Bind("Flight", "SkewerCountermeasures", true,
                     "Enable finite reactive radar-jammer bursts on the AGV-5 Skewer.").Value;
                 ArmoryFlightSystem.EnableIrccm = !baseline && Config.Bind("Flight", "ImprovedIRCCM", true,
-                    "Enable enhanced flare rejection on IRM-S4 Fang and Armory East/North IR missiles.").Value;
+                    "Enable enhanced imaging/multi-band IRCCM, dazzle decay, and flare-blanking coast on Armory IR missiles.").Value;
+                ArmoryFlightSystem.EnableEccm = !baseline && Config.Bind("Flight", "ImprovedECCM", true,
+                    "Enable AESA burn-through, passive Home-on-Jam, Doppler chaff rejection, and jammer filtering on next-gen ARH missiles.").Value;
 
                 var runner = AccessTools.TypeByName("Blueprinter.PatchRunner");
                 var method = runner == null ? null : AccessTools.Method(runner, "ApplyAllOps");
@@ -104,6 +106,7 @@ namespace ArmoryRuntime
                     ArmoryWestGap.Install(catalog);
                     ArmoryEastGap.Install(catalog);
                     ArmoryCatalog.AuditAndFixHeavyWarheads(book, catalog.Log);
+                    ArmoryCatalog.ApplyAamCounterCountermeasures(book, catalog.Log);
                     ArmoryCatalogCleanup.Apply(book, instance.harmony, catalog.Log);
                 }
                 else

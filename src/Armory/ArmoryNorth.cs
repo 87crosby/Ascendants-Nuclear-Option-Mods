@@ -180,7 +180,7 @@ namespace ArmoryRuntime
             new NorthSpec(
                 KeyMidge, "MIDGE", "MIDGE_ROUND",
                 "IRM-S1V Midge", "IRM-S1V", "IRMS1V",
-                "Dual-tube 3-band infrared helicopter self-defense missile (9K333 Verba / Igla-S class). Features rapid off-rail snap acquisition and strong 3-band IRCCM against standard flares.",
+                "Dual-tube 3-band infrared helicopter self-defense missile (9K333 Verba class). Features rapid off-rail snap acquisition and 3-band UV/near-IR/mid-IR IRCCM with glare and dazzle rejection.",
                 "IRMS1_double", "IRMS1_double",
                 1.68f, 1.62f, false, new[] { new Vector3(-0.055f * 1.68f, -0.091f * 1.68f, 0.08f), new Vector3(0.055f * 1.68f, -0.091f * 1.68f, 0.08f) },
                 11.5f, 24f, 0.08f,

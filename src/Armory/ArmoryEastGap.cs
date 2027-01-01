@@ -213,7 +213,7 @@ namespace ArmoryRuntime
 
             new GapSpec(
                 "TY90", "IRM-S14 Fantail", "IRM-S14", "IRMS14",
-                "Purpose-built helicopter air-to-air missile (TY-90 Tian Yan-90 class for Z-10 / Z-19 / Z-21). Features instant 0.05 s canard steering, Mach 2.5 sprint, strong flare rejection (22), and an 18 m continuous-rod rotor-severing proximity fuze.",
+                "Purpose-built helicopter air-to-air missile (TY-90 Tian Yan-90 class for Z-10 / Z-19 / Z-21). Features 0.05 s canard steering, Mach 2.5 sprint, dual-band IRCCM with sun/dazzle rejection, and an 18 m continuous-rod proximity fuze.",
                 "IRMS1_double", 1.86f,
                 1.00f, 1.00f, 1.00f, 1.00f, 850f, 22f, 9000f, -1f, -1f, -1f,
                 false, false, false, heloCompatible: true, bomberOnly: false,
@@ -270,7 +270,7 @@ namespace ArmoryRuntime
 
             new GapSpec(
                 "PL16", "AAM-38 Razor", "AAM-38R", "AAM38",
-                "Next-generation folded-fin high-density stealth-bay BVR missile (PL-16 class for J-20 / J-35 / J-36 6-pack carriage). High loft with a blistering second-pulse Mach 5+ kick inside 22 km, Home-on-Jam, and close-range ECCM.",
+                "Next-generation folded-fin high-density stealth-bay dual-mode BVR missile (PL-16 class for J-20 / J-35 / J-36 6-pack carriage). Second-pulse Mach 5+ kick inside 22 km, GaN AESA burn-through, passive Home-on-Jam, DRFM/chaff rejection, 2-way datalink, and terminal IIR backup.",
                 "AAM4_single", 3.55f,
                 1.25f, 1.28f, 1.32f, 1.24f, 1660f, -1f, 115000f, -1f, -1f, -1f,
                 false, true, false, heloCompatible: false, bomberOnly: false,

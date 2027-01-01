@@ -13,6 +13,8 @@ namespace ArmoryRuntime
         FangIrccm,
         CoreBodkinSead,          // ARAD-150 Bodkin
         CoreHarrowMirv,          // BRM-16 Harrow MIRV Bus
+        CoreGlaiveMAesa,         // AAM-31M Glaive-M (R-77M Izdeliye 180 AESA)
+        CoreGlaiveArh,           // AAM-31 Glaive (R-77-1)
         // Armory North (5 helicopter weapons)
         NorthAtakaFlat,          // AGM-120 Spindle
         NorthKhrizantemaDual,    // AGM-123 Bellthorn
@@ -125,6 +127,88 @@ namespace ArmoryRuntime
         EastCh901Loiter,         // AUM-901 Swarm-Bee (40 km anti-radar/armor loitering drone + MITL)
     }
 
+    internal sealed class IrCcmSpec
+    {
+        internal readonly float BaseRejection;        // IRSeeker.flareRejectionBase
+        internal readonly float ExtraRejection;       // IRSeeker.flareRejectionExtra (ramps up in terminal flight)
+        internal readonly float RampStart;            // IRSeeker.extraRejectionStartTime (s)
+        internal readonly float RampEnd;              // IRSeeker.extraRejectionEndTime (s)
+        internal readonly float DazzleDecay;          // Per-second IFOV dazzle clearance
+        internal readonly float BgRejection;          // 0..1 sun & sky background glare rejection
+        internal readonly bool ImagingFpa;            // Multi-pixel FPA close-in spatial gate + skin-heat floor
+        internal readonly bool FlareBlanking;         // Refuses to snap onto decelerating flares; coasts & re-acquires
+        internal readonly bool LoalDatalink;          // 2-way LOAL datalink steering & post-blank re-acquisition
+        internal readonly float PosError;             // IRSeeker.positionalError (m)
+        internal readonly float DriftRate;            // IRSeeker.driftRate (m/s during coast)
+        internal readonly bool StealthNoWarn;         // Passive-IR ambush with no missile-launch warning
+
+        internal IrCcmSpec(
+            float baseRej, float extraRej, float rampStart, float rampEnd,
+            float dazzleDecay, float bgRej, bool imagingFpa, bool flareBlanking, bool loalDatalink,
+            float posError, float driftRate, bool stealthNoWarn = false)
+        {
+            BaseRejection = baseRej;
+            ExtraRejection = extraRej;
+            RampStart = rampStart;
+            RampEnd = rampEnd;
+            DazzleDecay = dazzleDecay;
+            BgRejection = bgRej;
+            ImagingFpa = imagingFpa;
+            FlareBlanking = flareBlanking;
+            LoalDatalink = loalDatalink;
+            PosError = posError;
+            DriftRate = driftRate;
+            StealthNoWarn = stealthNoWarn;
+        }
+    }
+
+    internal sealed class ArhEccmSpec
+    {
+        internal readonly bool HomeOnJam;             // ARHSeeker.homeOnJam
+        internal readonly bool PassiveHoj;            // True passive HOJ against RadarJammer (ecmIntensity) & JammingPod
+        internal readonly float ChaffRejection;       // 0..1 Doppler velocity-gate + monopulse chaff discrimination
+        internal readonly float JamRejection;         // 0..1 LPI freq-hop + sidelobe blanking + DRFM jammer rejection
+        internal readonly bool TwoWayDatalink;        // Resilient 2-way mid-course datalink handoff
+        internal readonly float DualModeIrRange;      // >0: passive terminal IIR backup range (m) under total RF blackout
+        internal readonly float JamTolerance;         // ARHSeeker.jamTolerance
+        internal readonly float LockPerseverance;     // ARHSeeker.lockPerseverance (s)
+        internal readonly float HomingLockDelay;      // ARHSeeker.homingLockDelay (s)
+        internal readonly float DatalinkError;        // ARHSeeker.datalinkPositionalError (m)
+        internal readonly float MinReacquireRange;    // ARHSeeker.minReacquireRange (m)
+        internal readonly float MaxSignal;            // RadarParams.maxSignal (GaN AESA burn-through power)
+        internal readonly float MinSignal;            // RadarParams.minSignal (stealth sensitivity floor)
+        internal readonly float ClutterFactor;        // RadarParams.clutterFactor (STAP look-down clutter rejection)
+        internal readonly float DopplerFactor;        // RadarParams.dopplerFactor (closing-rate SNR boost)
+        internal readonly float MinTerminalRange;     // >0 ensures ARHSeeker.terminalRange >= value
+        internal readonly float MinRadarRange;        // >0 ensures radarParameters.maxRange >= value
+
+        internal ArhEccmSpec(
+            bool homeOnJam, bool passiveHoj, float chaffRej, float jamRej,
+            bool twoWayDl, float dualModeIrRange,
+            float jamTol, float lockPersev, float homingLockDelay, float dlError, float minReacq,
+            float maxSig, float minSig, float clutter, float doppler,
+            float minTermRange = 0f, float minRadarRange = 0f)
+        {
+            HomeOnJam = homeOnJam;
+            PassiveHoj = passiveHoj;
+            ChaffRejection = chaffRej;
+            JamRejection = jamRej;
+            TwoWayDatalink = twoWayDl;
+            DualModeIrRange = dualModeIrRange;
+            JamTolerance = jamTol;
+            LockPerseverance = lockPersev;
+            HomingLockDelay = homingLockDelay;
+            DatalinkError = dlError;
+            MinReacquireRange = minReacq;
+            MaxSignal = maxSig;
+            MinSignal = minSig;
+            ClutterFactor = clutter;
+            DopplerFactor = doppler;
+            MinTerminalRange = minTermRange;
+            MinRadarRange = minRadarRange;
+        }
+    }
+
     internal sealed class FlightProfileSpec
     {
         internal readonly FlightArchetype Archetype;
@@ -145,6 +229,8 @@ namespace ArmoryRuntime
         internal readonly float SprintTopSpeed;      // Terminal supersonic sprint m/s (Manta)
         internal readonly float GlideSlopeBias;      // Optimal glide pitch factor
         internal readonly float ProxyAirRadius;      // Proximity detonation radius vs Aircraft (m)
+        internal readonly IrCcmSpec IrCcm;           // Authentic multi-layer IRCCM profile (optional)
+        internal readonly ArhEccmSpec ArhEccm;       // Authentic multi-layer ECCM / AESA profile (optional)
 
         internal FlightProfileSpec(
             FlightArchetype archetype,
@@ -153,10 +239,11 @@ namespace ArmoryRuntime
             bool closeRangeEccm = false, bool dualPulseKick = false, float dualPulseRange = 0f,
             float cruiseAgl = 0f, float terminalDiveRange = 0f, float popUpHeight = 0f,
             float weaveAmplitude = 0f, float weaveFrequency = 0f, float sprintTopSpeed = 0f,
-            float glideSlopeBias = 0f, float proxyAirRadius = 0f)
+            float glideSlopeBias = 0f, float proxyAirRadius = 0f,
+            IrCcmSpec irCcm = null, ArhEccmSpec arhEccm = null)
         {
             Archetype = archetype;
-            FlareRejection = flareRejection;
+            FlareRejection = irCcm != null ? Math.Max(flareRejection, irCcm.BaseRejection) : flareRejection;
             TvcSnapSeconds = tvcSnapSeconds;
             TvcTorqueBoost = tvcTorqueBoost;
             LoftMinRange = loftMinRange;
@@ -173,6 +260,8 @@ namespace ArmoryRuntime
             SprintTopSpeed = sprintTopSpeed;
             GlideSlopeBias = glideSlopeBias;
             ProxyAirRadius = proxyAirRadius;
+            IrCcm = irCcm;
+            ArhEccm = arhEccm;
         }
     }
 
@@ -188,38 +277,73 @@ namespace ArmoryRuntime
             ["TU160_ARMB"] = new FlightProfileSpec(FlightArchetype.CoreBodkinSead, loftMinRange: 18000f, loftMaxOffset: 10000f, loftHandoffRange: 11000f),
             ["TU160_MIRV"] = new FlightProfileSpec(FlightArchetype.CoreHarrowMirv),
             ["TU160_MIRV_N1"] = new FlightProfileSpec(FlightArchetype.CoreHarrowMirv),
-            ["SU35_R37M"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
-            ["MR35_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
-            ["STU53_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
-            ["MR35_IRMS4"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f),
-            ["STU53_IRMS4"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f),
-            ["SU35_R74"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f),
-            ["MIG31BM_R74"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f),
+            ["SU35_R37M"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.76f, true, 0f, 0.95f, 14f, 0.20f, 30f, 75f, 16.0f, 0.26f, 0.024f, 0.095f, 30000f, 40000f)),
+            ["MR35_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.76f, true, 0f, 0.95f, 14f, 0.20f, 30f, 75f, 16.0f, 0.26f, 0.024f, 0.095f, 30000f, 40000f)),
+            ["STU53_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.76f, true, 0f, 0.95f, 14f, 0.20f, 30f, 75f, 16.0f, 0.26f, 0.024f, 0.095f, 30000f, 40000f)),
+            // MIG31BM_R37M keeps loftMinRange=0 so MiG-31BM's own RangeLoft handles its loft without double-lofting, while gaining full Tier 3.5 ECCM/HOJ!
+            ["MIG31BM_R37M"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 0f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.76f, true, 0f, 0.95f, 14f, 0.20f, 30f, 75f, 16.0f, 0.26f, 0.024f, 0.095f, 30000f, 40000f)),
+            ["ARMORY_R77M"] = new FlightProfileSpec(FlightArchetype.CoreGlaiveMAesa, loftMinRange: 20000f, loftMaxOffset: 13500f, loftHandoffRange: 13000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 18000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.74f, true, 0f, 0.94f, 10f, 0.20f, 32f, 75f, 13.5f, 0.28f, 0.025f, 0.095f, 24000f, 34000f)),
+            ["SU35_R771"] = new FlightProfileSpec(FlightArchetype.CoreGlaiveArh,
+                arhEccm: new ArhEccmSpec(false, false, 0.20f, 0.15f, false, 0f, 0.85f, 3.5f, 0.50f, 180f, 250f, 5.0f, 0.48f, 0.075f, 0.080f)),
+            ["MR35_AAM31"] = new FlightProfileSpec(FlightArchetype.CoreGlaiveArh,
+                arhEccm: new ArhEccmSpec(false, false, 0.20f, 0.15f, false, 0f, 0.85f, 3.5f, 0.50f, 180f, 250f, 5.0f, 0.48f, 0.075f, 0.080f)),
+            ["STU53_AAM31"] = new FlightProfileSpec(FlightArchetype.CoreGlaiveArh,
+                arhEccm: new ArhEccmSpec(false, false, 0.20f, 0.15f, false, 0f, 0.85f, 3.5f, 0.50f, 180f, 250f, 5.0f, 0.48f, 0.075f, 0.080f)),
+            ["MIG31BM_R771"] = new FlightProfileSpec(FlightArchetype.CoreGlaiveArh,
+                arhEccm: new ArhEccmSpec(false, false, 0.20f, 0.15f, false, 0f, 0.85f, 3.5f, 0.50f, 180f, 250f, 5.0f, 0.48f, 0.075f, 0.080f)),
+            ["MR35_IRMS4"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f,
+                irCcm: new IrCcmSpec(27f, 14f, 2.0f, 6.5f, 0.42f, 0.65f, false, true, false, 1.4f, 70f)),
+            ["STU53_IRMS4"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f,
+                irCcm: new IrCcmSpec(27f, 14f, 2.0f, 6.5f, 0.42f, 0.65f, false, true, false, 1.4f, 70f)),
+            ["SU35_R74"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f,
+                irCcm: new IrCcmSpec(27f, 14f, 2.0f, 6.5f, 0.42f, 0.65f, false, true, false, 1.4f, 70f)),
+            ["MIG31BM_R74"] = new FlightProfileSpec(FlightArchetype.FangIrccm, flareRejection: 27f,
+                irCcm: new IrCcmSpec(27f, 14f, 2.0f, 6.5f, 0.42f, 0.65f, false, true, false, 1.4f, 70f)),
 
             // ---- Armory North (5 helicopter weapons) ----
             ["ARMORY_NORTH_SPINDLE_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthAtakaFlat, cruiseAgl: 10f, terminalDiveRange: 800f, proxyAirRadius: 11f),
             ["ARMORY_NORTH_BELLTHORN_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthKhrizantemaDual, cruiseAgl: 75f, terminalDiveRange: 1500f, popUpHeight: 240f),
             ["ARMORY_NORTH_LODESTAR_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthLmurMitl, cruiseAgl: 280f, terminalDiveRange: 1650f),
             ["ARMORY_NORTH_WHORL_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthVikhrSpiral, weaveAmplitude: 14f, weaveFrequency: 5.2f, terminalDiveRange: 750f, proxyAirRadius: 11f),
-            ["ARMORY_NORTH_MIDGE_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthVerbaIr, flareRejection: 16f, tvcSnapSeconds: 1.4f, tvcTorqueBoost: 1.35f),
+            ["ARMORY_NORTH_MIDGE_UNIT"] = new FlightProfileSpec(FlightArchetype.NorthVerbaIr, flareRejection: 18f, tvcSnapSeconds: 1.4f, tvcTorqueBoost: 1.35f,
+                irCcm: new IrCcmSpec(18f, 10f, 2.0f, 6.0f, 0.25f, 0.60f, false, false, false, 1.0f, 85f)),
 
             // ---- Armory East IR AAMs (7) ----
-            ["ARMORY_J20_WREN_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrHobsTvc, flareRejection: 24f, tvcSnapSeconds: 1.8f, tvcTorqueBoost: 1.40f),
-            ["J35_Kite"] = new FlightProfileSpec(FlightArchetype.EastIrHobsTvc, flareRejection: 26f, tvcSnapSeconds: 1.7f, tvcTorqueBoost: 1.35f),
-            ["ARMORY_EAST_LARK_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrDogfight, flareRejection: 10f, tvcSnapSeconds: 1.1f, tvcTorqueBoost: 1.22f),
-            ["ARMORY_EAST_SWIFT_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrSprint, flareRejection: 18f, tvcSnapSeconds: 1.2f, tvcTorqueBoost: 1.25f),
-            ["ARMORY_J20_RILL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 20f, loftMinRange: 11000f, loftMaxOffset: 3200f, loftHandoffRange: 5500f),
-            ["ARMORY_EAST_COMET_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 16f, loftMinRange: 10000f, loftMaxOffset: 2600f, loftHandoffRange: 5000f),
-            ["ARMORY_EAST_FINCH_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 19f, tvcSnapSeconds: 1.0f, tvcTorqueBoost: 1.18f, loftMinRange: 9500f, loftMaxOffset: 2200f, loftHandoffRange: 4500f),
+            ["ARMORY_J20_WREN_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrHobsTvc, flareRejection: 28f, tvcSnapSeconds: 1.8f, tvcTorqueBoost: 1.40f,
+                irCcm: new IrCcmSpec(28f, 16f, 1.8f, 6.0f, 0.55f, 0.75f, true, true, true, 1.0f, 50f)),
+            ["J35_Kite"] = new FlightProfileSpec(FlightArchetype.EastIrHobsTvc, flareRejection: 30f, tvcSnapSeconds: 1.7f, tvcTorqueBoost: 1.35f,
+                irCcm: new IrCcmSpec(30f, 18f, 1.8f, 6.0f, 0.58f, 0.76f, true, true, true, 1.0f, 48f)),
+            ["ARMORY_EAST_LARK_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrDogfight, flareRejection: 10f, tvcSnapSeconds: 1.1f, tvcTorqueBoost: 1.22f,
+                irCcm: new IrCcmSpec(10f, 2f, 5.0f, 10.0f, 0.0f, 0.0f, false, false, false, 3.0f, 180f)),
+            ["ARMORY_EAST_SWIFT_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrSprint, flareRejection: 18f, tvcSnapSeconds: 1.2f, tvcTorqueBoost: 1.25f,
+                irCcm: new IrCcmSpec(18f, 6f, 3.0f, 7.5f, 0.15f, 0.40f, false, false, false, 2.2f, 120f)),
+            ["ARMORY_J20_RILL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 28f, loftMinRange: 11000f, loftMaxOffset: 3200f, loftHandoffRange: 5500f,
+                irCcm: new IrCcmSpec(28f, 16f, 2.0f, 6.5f, 0.55f, 0.75f, true, true, true, 1.1f, 52f, stealthNoWarn: true)),
+            ["ARMORY_EAST_COMET_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 16f, loftMinRange: 10000f, loftMaxOffset: 2600f, loftHandoffRange: 5000f,
+                irCcm: new IrCcmSpec(16f, 6f, 3.0f, 7.5f, 0.15f, 0.40f, false, false, false, 2.2f, 120f)),
+            ["ARMORY_EAST_FINCH_UNIT"] = new FlightProfileSpec(FlightArchetype.EastIrMediumLoft, flareRejection: 19f, tvcSnapSeconds: 1.0f, tvcTorqueBoost: 1.18f, loftMinRange: 9500f, loftMaxOffset: 2200f, loftHandoffRange: 4500f,
+                irCcm: new IrCcmSpec(19f, 8f, 3.0f, 7.5f, 0.18f, 0.45f, false, false, false, 2.0f, 110f)),
 
             // ---- Armory East ARH AAMs (7) ----
-            ["ARMORY_J20_CIRRUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 20000f, loftMaxOffset: 15000f, loftHandoffRange: 13000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 18000f),
-            ["J35_Torrent"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 19000f, loftMaxOffset: 14000f, loftHandoffRange: 12500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 17000f),
-            ["J35_Tempest"] = new FlightProfileSpec(FlightArchetype.EastArhVlraam, loftMinRange: 45000f, loftMaxOffset: 52000f, loftHandoffRange: 28000f, closeRangeEccm: true),
-            ["ARMORY_J20_AURORA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1650f),
-            ["ARMORY_EAST_NIMBUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1600f),
-            ["ARMORY_EAST_SQUALL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 9500f, loftHandoffRange: 11000f),
-            ["ARMORY_EAST_VEGA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 12000f, loftHandoffRange: 11500f, closeRangeEccm: true),
+            ["ARMORY_J20_CIRRUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 20000f, loftMaxOffset: 15000f, loftHandoffRange: 13000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 18000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.80f, 0.74f, true, 0f, 0.94f, 10f, 0.20f, 32f, 75f, 13.5f, 0.28f, 0.025f, 0.095f, 24000f, 34000f)),
+            ["J35_Torrent"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 19000f, loftMaxOffset: 14000f, loftHandoffRange: 12500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 17000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.78f, 0.72f, true, 0f, 0.93f, 10f, 0.22f, 35f, 80f, 13.0f, 0.29f, 0.026f, 0.094f, 24000f, 34000f)),
+            ["J35_Tempest"] = new FlightProfileSpec(FlightArchetype.EastArhVlraam, loftMinRange: 45000f, loftMaxOffset: 52000f, loftHandoffRange: 28000f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.88f, 0.84f, true, 5500f, 0.97f, 16f, 0.15f, 22f, 50f, 17.5f, 0.22f, 0.018f, 0.100f, 36000f, 48000f)),
+            ["ARMORY_J20_AURORA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1650f,
+                arhEccm: new ArhEccmSpec(true, true, 0.88f, 0.83f, true, 5000f, 0.97f, 14f, 0.16f, 25f, 50f, 17.0f, 0.22f, 0.018f, 0.100f, 32000f, 44000f)),
+            ["ARMORY_EAST_NIMBUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1600f,
+                arhEccm: new ArhEccmSpec(true, true, 0.86f, 0.80f, true, 4500f, 0.96f, 12f, 0.18f, 28f, 60f, 16.0f, 0.24f, 0.020f, 0.098f, 32000f, 44000f)),
+            ["ARMORY_EAST_SQUALL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 9500f, loftHandoffRange: 11000f,
+                arhEccm: new ArhEccmSpec(false, false, 0.00f, 0.00f, false, 0f, 0.85f, 3.0f, 0.50f, 200f, 250f, 4.0f, 0.50f, 0.080f, 0.080f)),
+            ["ARMORY_EAST_VEGA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 12000f, loftHandoffRange: 11500f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, false, 0.45f, 0.38f, false, 0f, 0.88f, 5.0f, 0.40f, 110f, 180f, 7.5f, 0.42f, 0.055f, 0.085f)),
 
             // ---- Armory East Strike / ARM / Cruise / AShM (7) ----
             ["ARMORY_J20_PETREL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastAgmStandOff, cruiseAgl: 1800f, terminalDiveRange: 3400f),
@@ -239,10 +363,14 @@ namespace ArmoryRuntime
             ["ARMORY_EAST_PEBBLE_UNIT"] = new FlightProfileSpec(FlightArchetype.EastBombBallistic),
 
             // ---- Armory West — B-21 Raider / B-52 / F-15EX (16) ----
-            ["ARMORY_WEST_SIDEARM_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAim9xLoal, flareRejection: 28f, tvcSnapSeconds: 1.1f, tvcTorqueBoost: 1.16f),
-            ["ARMORY_WEST_LANCER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAmraamD3, loftMinRange: 18000f, loftMaxOffset: 7500f, loftHandoffRange: 11000f, closeRangeEccm: true),
-            ["ARMORY_WEST_JAVELIN_UNIT"] = new FlightProfileSpec(FlightArchetype.WestJatmDualPulse, loftMinRange: 24000f, loftMaxOffset: 13500f, loftHandoffRange: 14000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 20000f),
-            ["ARMORY_WEST_GUNSLINGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSm6Vlraam, loftMinRange: 32000f, loftMaxOffset: 24000f, loftHandoffRange: 18000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 26000f),
+            ["ARMORY_WEST_SIDEARM_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAim9xLoal, flareRejection: 30f, tvcSnapSeconds: 1.1f, tvcTorqueBoost: 1.16f,
+                irCcm: new IrCcmSpec(30f, 18f, 1.8f, 6.0f, 0.58f, 0.76f, true, true, true, 1.0f, 48f)),
+            ["ARMORY_WEST_LANCER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAmraamD3, loftMinRange: 18000f, loftMaxOffset: 7500f, loftHandoffRange: 11000f, closeRangeEccm: true,
+                arhEccm: new ArhEccmSpec(true, true, 0.74f, 0.72f, true, 0f, 0.93f, 9.0f, 0.24f, 38f, 90f, 12.0f, 0.31f, 0.032f, 0.092f, 20000f, 28000f)),
+            ["ARMORY_WEST_JAVELIN_UNIT"] = new FlightProfileSpec(FlightArchetype.WestJatmDualPulse, loftMinRange: 24000f, loftMaxOffset: 13500f, loftHandoffRange: 14000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 20000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.88f, 0.84f, true, 5000f, 0.97f, 14f, 0.14f, 22f, 50f, 16.5f, 0.22f, 0.016f, 0.100f, 28000f, 38000f)),
+            ["ARMORY_WEST_GUNSLINGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSm6Vlraam, loftMinRange: 32000f, loftMaxOffset: 24000f, loftHandoffRange: 18000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 26000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.86f, 0.84f, true, 0f, 0.97f, 14f, 0.18f, 25f, 60f, 18.0f, 0.24f, 0.020f, 0.098f, 36000f, 48000f)),
             ["ARMORY_WEST_SHRIKE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAargmEr, loftMinRange: 12000f, loftMaxOffset: 14000f, loftHandoffRange: 8500f, weaveAmplitude: 140f, weaveFrequency: 1.9f),
             ["ARMORY_WEST_SPECTRE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestJassmStealth, cruiseAgl: 18f, terminalDiveRange: 2400f, popUpHeight: 185f, weaveAmplitude: 260f, weaveFrequency: 1.25f),
             ["ARMORY_WEST_SEAWRAITH_UNIT"] = new FlightProfileSpec(FlightArchetype.WestLrasmAutonomous, cruiseAgl: 6f, terminalDiveRange: 6500f, popUpHeight: 65f, weaveAmplitude: 310f, weaveFrequency: 1.40f),
@@ -257,11 +385,16 @@ namespace ArmoryRuntime
             ["ARMORY_WEST_HAILSTORM_UNIT"] = new FlightProfileSpec(FlightArchetype.WestCbu105Wcmd, terminalDiveRange: 1800f, popUpHeight: 650f, glideSlopeBias: 0.10f),
 
             // ---- Armory Europe — MBDA / Diehl / Saab / Kongsberg / Safran (18) ----
-            ["ARMORY_EURO_METEOR_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMeteorRamjet, loftMinRange: 20000f, loftMaxOffset: 14000f, loftHandoffRange: 14000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1540f),
-            ["ARMORY_EURO_IRIST_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroIrisTHobs, flareRejection: 30f, tvcSnapSeconds: 1.25f, tvcTorqueBoost: 1.18f, proxyAirRadius: 18f),
-            ["ARMORY_EURO_ASRAAM_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroAsraamSprint, flareRejection: 26f, tvcSnapSeconds: 0.85f, tvcTorqueBoost: 1.14f, loftMinRange: 10000f, loftMaxOffset: 2200f, loftHandoffRange: 4800f),
-            ["ARMORY_EURO_MICA_RF_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMicaRfTvc, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 16000f, loftMaxOffset: 8500f, loftHandoffRange: 10000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 16000f),
-            ["ARMORY_EURO_MICA_IR_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMicaIrSilent, flareRejection: 27f, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 10000f, loftMaxOffset: 3400f, loftHandoffRange: 5500f),
+            ["ARMORY_EURO_METEOR_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMeteorRamjet, loftMinRange: 20000f, loftMaxOffset: 14000f, loftHandoffRange: 14000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1540f,
+                arhEccm: new ArhEccmSpec(true, true, 0.88f, 0.84f, true, 0f, 0.97f, 14f, 0.15f, 22f, 50f, 17.0f, 0.23f, 0.016f, 0.100f, 30000f, 42000f)),
+            ["ARMORY_EURO_IRIST_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroIrisTHobs, flareRejection: 36f, tvcSnapSeconds: 1.25f, tvcTorqueBoost: 1.18f, proxyAirRadius: 18f,
+                irCcm: new IrCcmSpec(36f, 24f, 1.5f, 5.5f, 0.72f, 0.82f, true, true, true, 0.8f, 38f)),
+            ["ARMORY_EURO_ASRAAM_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroAsraamSprint, flareRejection: 28f, tvcSnapSeconds: 0.85f, tvcTorqueBoost: 1.14f, loftMinRange: 10000f, loftMaxOffset: 2200f, loftHandoffRange: 4800f,
+                irCcm: new IrCcmSpec(28f, 18f, 1.8f, 6.0f, 0.56f, 0.75f, true, true, true, 1.0f, 50f)),
+            ["ARMORY_EURO_MICA_RF_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMicaRfTvc, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 16000f, loftMaxOffset: 8500f, loftHandoffRange: 10000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 16000f,
+                arhEccm: new ArhEccmSpec(true, true, 0.82f, 0.76f, true, 0f, 0.95f, 10f, 0.18f, 30f, 65f, 14.0f, 0.26f, 0.022f, 0.096f, 22000f, 32000f)),
+            ["ARMORY_EURO_MICA_IR_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMicaIrSilent, flareRejection: 34f, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 10000f, loftMaxOffset: 3400f, loftHandoffRange: 5500f,
+                irCcm: new IrCcmSpec(34f, 22f, 1.8f, 6.0f, 0.68f, 0.80f, true, true, true, 0.9f, 42f, stealthNoWarn: true)),
             ["ARMORY_EURO_BRIMSTONE_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroBrimstoneSalvo, cruiseAgl: 95f, terminalDiveRange: 1400f, popUpHeight: 195f),
             ["ARMORY_EURO_SPEAR3_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroSpear3MiniCruise, cruiseAgl: 140f, terminalDiveRange: 2200f, weaveAmplitude: 180f, weaveFrequency: 1.35f, sprintTopSpeed: 285f),
             ["ARMORY_EURO_HAMMER_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroAasmHammer, cruiseAgl: 1600f, terminalDiveRange: 2100f, sprintTopSpeed: 380f, glideSlopeBias: 0.14f),
@@ -274,7 +407,8 @@ namespace ArmoryRuntime
             ["ARMORY_EURO_NSM_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroNsmJsmJink, cruiseAgl: 5f, terminalDiveRange: 6800f, popUpHeight: 16f, weaveAmplitude: 340f, weaveFrequency: 1.85f),
             ["ARMORY_EURO_RBS15_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroRbs15Gungnir, cruiseAgl: 6f, terminalDiveRange: 2200f, popUpHeight: 135f, weaveAmplitude: 260f, weaveFrequency: 1.30f),
             ["ARMORY_EURO_AKERON_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroAkeronMitl, cruiseAgl: 160f, terminalDiveRange: 1250f, popUpHeight: 210f),
-            ["ARMORY_EURO_MISTRAL_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMistralAtam, flareRejection: 22f, tvcSnapSeconds: 0.55f, tvcTorqueBoost: 1.05f),
+            ["ARMORY_EURO_MISTRAL_UNIT"] = new FlightProfileSpec(FlightArchetype.EuroMistralAtam, flareRejection: 26f, tvcSnapSeconds: 0.55f, tvcTorqueBoost: 1.05f,
+                irCcm: new IrCcmSpec(26f, 14f, 1.5f, 5.0f, 0.45f, 0.70f, true, true, false, 0.9f, 55f)),
 
             // ---- Armory West Gap Expansion — US Operational & 2026 In-Development (23) ----
             ["ARMORY_WEST_HELLFIRE_R_UNIT"] = new FlightProfileSpec(FlightArchetype.WestHellfireLaser, cruiseAgl: 85f, terminalDiveRange: 1200f, popUpHeight: 140f),
@@ -283,7 +417,8 @@ namespace ArmoryRuntime
             ["ARMORY_WEST_SPIKE_NLOS_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSpikeNlosMitl, cruiseAgl: 340f, terminalDiveRange: 1700f, popUpHeight: 240f, sprintTopSpeed: 235f),
             ["ARMORY_WEST_APKWS_UNIT"] = new FlightProfileSpec(FlightArchetype.WestApkwsLaser, proxyAirRadius: 14f),
             ["ARMORY_WEST_MAVERICK_UNIT"] = new FlightProfileSpec(FlightArchetype.WestMaverickDirect, cruiseAgl: 120f, terminalDiveRange: 1800f),
-            ["ARMORY_WEST_STINGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestStingerAtas, flareRejection: 20f, tvcSnapSeconds: 0.50f, tvcTorqueBoost: 1.05f, proxyAirRadius: 12f),
+            ["ARMORY_WEST_STINGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestStingerAtas, flareRejection: 22f, tvcSnapSeconds: 0.50f, tvcTorqueBoost: 1.05f, proxyAirRadius: 12f,
+                irCcm: new IrCcmSpec(22f, 10f, 2.0f, 6.0f, 0.28f, 0.65f, false, false, false, 1.0f, 85f)),
             ["ARMORY_WEST_ALTIUS_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAltiusLoiter, cruiseAgl: 340f, terminalDiveRange: 4200f, weaveAmplitude: 1300f, weaveFrequency: 0.34f, sprintTopSpeed: 195f),
             ["ARMORY_WEST_RUSTY_DAGGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestEramCruise, cruiseAgl: 55f, terminalDiveRange: 2200f, popUpHeight: 175f, weaveAmplitude: 210f, weaveFrequency: 1.35f, sprintTopSpeed: 240f),
             ["ARMORY_WEST_BARRACUDA_UNIT"] = new FlightProfileSpec(FlightArchetype.WestBarracudaSwarm, cruiseAgl: 35f, terminalDiveRange: 2200f, popUpHeight: 145f, weaveAmplitude: 240f, weaveFrequency: 1.30f, sprintTopSpeed: 265f),
@@ -295,9 +430,12 @@ namespace ArmoryRuntime
             ["ARMORY_WEST_SDB1_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSdb1Glide, terminalDiveRange: 1500f, glideSlopeBias: 0.21f),
             ["ARMORY_WEST_GBU72_UNIT"] = new FlightProfileSpec(FlightArchetype.WestGbu72Penetrator, terminalDiveRange: 2100f, glideSlopeBias: 0.10f),
             ["ARMORY_WEST_PAVEWAY_UNIT"] = new FlightProfileSpec(FlightArchetype.WestPavewayLaser, terminalDiveRange: 1500f, glideSlopeBias: 0.14f),
-            ["ARMORY_WEST_PEREGRINE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestPeregrineSacm, tvcSnapSeconds: 0.85f, tvcTorqueBoost: 1.15f, loftMinRange: 15000f, loftMaxOffset: 7500f, loftHandoffRange: 9500f, closeRangeEccm: true, proxyAirRadius: 22f),
-            ["ARMORY_WEST_AFLRW_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAflrwUltra, loftMinRange: 30000f, loftMaxOffset: 34000f, loftHandoffRange: 22000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 30000f, sprintTopSpeed: 1850f),
-            ["ARMORY_WEST_AIM9X_BLK3_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAim9xBlk3, flareRejection: 32f, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 10500f, loftMaxOffset: 2400f, loftHandoffRange: 4800f, proxyAirRadius: 16f),
+            ["ARMORY_WEST_PEREGRINE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestPeregrineSacm, tvcSnapSeconds: 0.85f, tvcTorqueBoost: 1.15f, loftMinRange: 15000f, loftMaxOffset: 7500f, loftHandoffRange: 9500f, closeRangeEccm: true, proxyAirRadius: 22f,
+                arhEccm: new ArhEccmSpec(true, true, 0.86f, 0.82f, true, 4500f, 0.96f, 12f, 0.10f, 20f, 40f, 15.0f, 0.24f, 0.016f, 0.100f, 20000f, 28000f)),
+            ["ARMORY_WEST_AFLRW_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAflrwUltra, loftMinRange: 30000f, loftMaxOffset: 34000f, loftHandoffRange: 22000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 30000f, sprintTopSpeed: 1850f,
+                arhEccm: new ArhEccmSpec(true, true, 0.90f, 0.85f, true, 6000f, 0.97f, 18f, 0.14f, 20f, 50f, 18.0f, 0.22f, 0.015f, 0.100f, 42000f, 56000f)),
+            ["ARMORY_WEST_AIM9X_BLK3_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAim9xBlk3, flareRejection: 36f, tvcSnapSeconds: 1.15f, tvcTorqueBoost: 1.16f, loftMinRange: 10500f, loftMaxOffset: 2400f, loftHandoffRange: 4800f, proxyAirRadius: 16f,
+                irCcm: new IrCcmSpec(36f, 24f, 1.5f, 5.5f, 0.72f, 0.82f, true, true, true, 0.8f, 38f)),
             ["ARMORY_WEST_MAKO_UNIT"] = new FlightProfileSpec(FlightArchetype.WestMakoHypersonic, cruiseAgl: 11200f, terminalDiveRange: 6500f, weaveAmplitude: 560f, weaveFrequency: 1.30f, sprintTopSpeed: 1750f),
             ["ARMORY_WEST_B83_UNIT"] = new FlightProfileSpec(FlightArchetype.WestB83Strategic, popUpHeight: 450f, glideSlopeBias: 0.08f),
 
@@ -314,13 +452,15 @@ namespace ArmoryRuntime
             ["ARMORY_EAST_AKD9_UNIT"] = new FlightProfileSpec(FlightArchetype.EastAkd9Light, cruiseAgl: 22f, terminalDiveRange: 750f),
             ["ARMORY_EAST_BA21_UNIT"] = new FlightProfileSpec(FlightArchetype.EastBa21DualMode, cruiseAgl: 160f, terminalDiveRange: 1550f, popUpHeight: 280f, sprintTopSpeed: 490f),
             ["ARMORY_EAST_CM502KG_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCm502Mitl, cruiseAgl: 310f, terminalDiveRange: 1650f, popUpHeight: 230f, sprintTopSpeed: 245f),
-            ["ARMORY_EAST_TY90_UNIT"] = new FlightProfileSpec(FlightArchetype.EastTy90HeloAam, flareRejection: 22f, tvcSnapSeconds: 0.55f, tvcTorqueBoost: 1.06f, proxyAirRadius: 18f),
+            ["ARMORY_EAST_TY90_UNIT"] = new FlightProfileSpec(FlightArchetype.EastTy90HeloAam, flareRejection: 22f, tvcSnapSeconds: 0.55f, tvcTorqueBoost: 1.06f, proxyAirRadius: 18f,
+                irCcm: new IrCcmSpec(22f, 10f, 2.0f, 6.0f, 0.28f, 0.55f, false, false, false, 1.0f, 85f)),
             ["ARMORY_EAST_YJ9_UNIT"] = new FlightProfileSpec(FlightArchetype.EastYj9LightAshm, cruiseAgl: 12f, terminalDiveRange: 1600f, sprintTopSpeed: 290f),
             ["ARMORY_EAST_CJ20_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCj20Cruise, cruiseAgl: 20f, terminalDiveRange: 2500f, popUpHeight: 190f, weaveAmplitude: 250f, weaveFrequency: 1.15f, sprintTopSpeed: 285f),
             ["ARMORY_EAST_CJ20N_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCj20Nuke, cruiseAgl: 22f, terminalDiveRange: 2600f, popUpHeight: 340f, weaveAmplitude: 230f, weaveFrequency: 1.10f, sprintTopSpeed: 290f),
             ["ARMORY_EAST_KD63_UNIT"] = new FlightProfileSpec(FlightArchetype.EastKd63Mitl, cruiseAgl: 180f, terminalDiveRange: 2400f, popUpHeight: 190f, sprintTopSpeed: 270f),
             ["ARMORY_EAST_GB1000_UNIT"] = new FlightProfileSpec(FlightArchetype.EastGb1000Penetrator, terminalDiveRange: 2200f, glideSlopeBias: 0.15f),
-            ["ARMORY_EAST_PL16_UNIT"] = new FlightProfileSpec(FlightArchetype.EastPl16BayBvr, loftMinRange: 22000f, loftMaxOffset: 12000f, loftHandoffRange: 14500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1660f),
+            ["ARMORY_EAST_PL16_UNIT"] = new FlightProfileSpec(FlightArchetype.EastPl16BayBvr, loftMinRange: 22000f, loftMaxOffset: 12000f, loftHandoffRange: 14500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1660f,
+                arhEccm: new ArhEccmSpec(true, true, 0.88f, 0.82f, true, 4500f, 0.96f, 15f, 0.15f, 25f, 50f, 16.0f, 0.24f, 0.018f, 0.100f, 32000f, 44000f)),
             ["ARMORY_EAST_EAST_EW_UNIT"] = new FlightProfileSpec(FlightArchetype.EastEwDecoy, cruiseAgl: 480f, terminalDiveRange: 7500f, weaveAmplitude: 2500f, weaveFrequency: 0.090f),
             ["ARMORY_EAST_CH901_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCh901Loiter, cruiseAgl: 330f, terminalDiveRange: 4400f, weaveAmplitude: 1350f, weaveFrequency: 0.36f, sprintTopSpeed: 190f),
         };

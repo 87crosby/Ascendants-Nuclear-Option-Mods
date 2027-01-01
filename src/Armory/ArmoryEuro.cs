@@ -91,7 +91,7 @@ namespace ArmoryRuntime
             // ---- Group 1: European Air-to-Air Dominance (5) ----
             new EuroSpec(
                 "METEOR", "AAM-55 Halberd", "AAM-55", "AAM55",
-                "Throttleable ducted-ramjet beyond-visual-range active-radar missile (MBDA Meteor class). Sustains Mach 4+ ramjet energy all the way to impact and throttles up inside 22 km for an unrivaled No-Escape Zone, with two-way datalink, Home-on-Jam, and ECCM.",
+                "Throttleable ducted-ramjet beyond-visual-range active-radar missile (MBDA Meteor / MLU class). Sustains Mach 4+ ramjet energy into a 22 km NEZ throttle-up with GaN AESA burn-through, passive Home-on-Jam, Doppler chaff/DRFM rejection, and networked 2-way datalink.",
                 "AAM4_single", 3.67f,
                 1.38f, 1.38f, 1.26f, 1.25f, 1540f, -1f, 115000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false, heloCompatible: false,
@@ -104,7 +104,7 @@ namespace ArmoryRuntime
 
             new EuroSpec(
                 "IRIST", "IRM-S9 Falchion", "IRM-S9", "IRMS9",
-                "Extreme off-boresight thrust-vectored imaging-IR dogfight and anti-missile self-defense weapon (Diehl IRIS-T class). Features 0.05 s instant steering, elite IIR flare rejection, 180-degree LOAL datalink, and proximity intercept against incoming missiles.",
+                "Extreme off-boresight thrust-vectored imaging-IR dogfight and anti-missile weapon (Diehl IRIS-T / FCAAM class). Features 0.05 s TVC steering, scanning FPA silhouette-matching IRCCM with flare-blanking coast, 180-degree LOAL datalink, and anti-missile proximity intercept.",
                 "AAM3_single", 2.94f,
                 1.10f, 1.12f, 1.10f, 1.08f, -1f, 30f, 18000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false, heloCompatible: false,
@@ -115,7 +115,7 @@ namespace ArmoryRuntime
 
             new EuroSpec(
                 "ASRAAM", "IRM-S10 Dart", "IRM-S10", "IRMS10",
-                "Wingless high-impulse short-to-medium range imaging-IR interceptor (MBDA AIM-132 ASRAAM class). Large low-drag motor accelerates past Mach 3.6 with a kinetic mid-course loft beyond 10 km and LOAL datalink reach out to 24 km.",
+                "Wingless high-impulse imaging-IR interceptor (MBDA AIM-132 ASRAAM Block 6 class). Mach 3.6+ kinetic loft out to 24 km with 128x128 FPA imaging IRCCM, flare-blanking coast, and 2-way LOAL datalink.",
                 "AAM3_single", 2.90f,
                 1.06f, 1.08f, 1.24f, 1.20f, 1260f, 26f, 24000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false, heloCompatible: false,
@@ -125,7 +125,7 @@ namespace ArmoryRuntime
 
             new EuroSpec(
                 "MICA_RF", "AAM-37 Estoc-R", "AAM-37", "AAM37",
-                "Dual-role WVR/BVR thrust-vectored active-radar missile (MBDA MICA RF / NG class). Combines immediate off-rail TVC dogfight agility with a 62 km phased BVR loft, second-pulse kick inside 16 km, Home-on-Jam, and close-range ECCM.",
+                "Dual-role WVR/BVR thrust-vectored AESA active-radar missile (MBDA MICA RF / MICA NG class). Immediate off-rail TVC agility, 62 km dual-pulse BVR reach, MICA NG AESA burn-through, passive Home-on-Jam, and Doppler chaff/DRFM rejection.",
                 "AAM2_single", 3.10f,
                 1.14f, 1.16f, 1.14f, 1.14f, -1f, -1f, 62000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false, heloCompatible: false,
@@ -136,7 +136,7 @@ namespace ArmoryRuntime
 
             new EuroSpec(
                 "MICA_IR", "MMR-S8 Estoc-I", "MMR-S8", "MMRS8",
-                "Silent beyond-visual-range imaging-IR missile with thrust vectoring and LOAL datalink (MBDA MICA IR / NG class). Ambush-lofts out to 36 km with zero radar warning emission before snapping into active IIR terminal lock.",
+                "Silent beyond-visual-range matrix imaging-IR missile with TVC and LOAL datalink (MBDA MICA IR / MICA NG class). Ambush-lofts out to 36 km with zero radar warning, matrix FPA flare-blanking IRCCM, and 2-way LOAL re-acquisition.",
                 "AAM1_single", 3.10f,
                 1.14f, 1.16f, 1.14f, 1.18f, -1f, 27f, 36000f, -1f, -1f, -1f,
                 stealthNoWarn: true, homeOnJam: false, nuclearFlag: false, heloCompatible: false,
@@ -283,7 +283,7 @@ namespace ArmoryRuntime
 
             new EuroSpec(
                 "MISTRAL", "IRM-S12 Sirocco", "IRM-S12", "IRMS12",
-                "Mach 2.7 helicopter and light-attack imaging-IR air-to-air missile (MBDA Mistral 3 ATAM class). Features 0.05 s instant off-rail canard steering, 930 m/s sprint speed, tungsten proximity warhead, and strong flare rejection.",
+                "Mach 2.7 helicopter and light-attack matrix imaging-IR air-to-air missile (MBDA Mistral 3 ATAM class). Features 0.05 s instant canard steering, 930 m/s sprint speed, tungsten proximity warhead, and matrix FPA flare-blanking IRCCM.",
                 "IRMS1_double", 1.86f,
                 1.00f, 1.00f, 1.00f, 1.00f, 930f, 22f, 8500f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false, heloCompatible: true,

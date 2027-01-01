@@ -158,7 +158,7 @@ namespace ArmoryRuntime
 
             new GapSpec(
                 "STINGER", "IRM-S13 Spur", "IRM-S13", "IRMS13",
-                "Dual-band IR/UV helicopter air-to-air self-defense missile (FIM-92 Stinger ATAS class). Instant 0.05 s off-rail snap steering, Mach 2.4 sprint, strong rosette-scan flare rejection, and 12 m proximity fuze.",
+                "Dual-band IR/UV helicopter air-to-air self-defense missile (FIM-92J/K Stinger ATAS class). Instant 0.05 s off-rail snap steering, Mach 2.4 sprint, 2-color UV/IR rosette IRCCM with sun/glare rejection, and 12 m proximity fuze.",
                 "IRMS1_double", 1.52f,
                 1.00f, 1.00f, 1.00f, 1.00f, 820f, 20f, 7500f, -1f, -1f, -1f,
                 false, false, false, heloCompatible: true, fixedWingCompatible: true,
@@ -299,7 +299,7 @@ namespace ArmoryRuntime
             // ---- Group W4: Next-Gen A2A, Compact Hypersonic & Megaton Strategic Nuclear (5) ----
             new GapSpec(
                 "PEREGRINE", "AAM-32 Snapshot", "AAM-32", "AAM32",
-                "Half-size high-density stealth-bay active-radar and hard-kill self-defense missile (Peregrine / CUDA / SACM class). Instant TVC snap, Home-on-Jam/ECCM, and 22 m proximity intercept against enemy missiles and fighters.",
+                "Half-size high-density stealth-bay multi-mode active-radar and hard-kill self-defense missile (Peregrine / CUDA / SACM class). Instant TVC snap, GaN AESA burn-through, passive Home-on-Jam, DRFM/chaff rejection, dual-mode terminal IIR backup, and 22 m proximity intercept.",
                 "AAM2_single", 1.85f,
                 1.18f, 1.18f, 1.16f, 1.14f, 1400f, -1f, 52000f, -1f, -1f, -1f,
                 false, true, false, heloCompatible: false, fixedWingCompatible: true,
@@ -311,7 +311,7 @@ namespace ArmoryRuntime
 
             new GapSpec(
                 "AFLRW", "AAM-90 Horizon", "AAM-90", "AAM90",
-                "Extreme-range two-stage air-to-air HVAA killer (USAF AFLRW 1,000 nm class). Climbs above 35 km at Mach 5.5+ with upper-atmosphere sustain, second-pulse endgame kick inside 30 km, Home-on-Jam, and ECCM across 190 km.",
+                "Extreme-range two-stage air-to-air HVAA killer (USAF AFLRW 1,000 nm class). Climbs above 35 km at Mach 5.5+ with GaN AESA burn-through, passive Home-on-Jam, sidelobe-blanking DRFM/chaff rejection, 2-way datalink, and dual-mode terminal IIR backup across 190 km.",
                 "AAM4_single", 5.40f,
                 1.45f, 1.45f, 1.52f, 1.42f, 1850f, -1f, 190000f, -1f, -1f, -1f,
                 false, true, false, heloCompatible: false, fixedWingCompatible: true,
@@ -321,7 +321,7 @@ namespace ArmoryRuntime
 
             new GapSpec(
                 "AIM9X_BLK3", "IRM-S11 Quickdraw", "IRM-S11", "IRMS11",
-                "Extended-range next-generation dogfight missile (AIM-9X Block III class). Combines 0.05 s TVC HOBS, 24 km kinetic loft, elite flare rejection (32), 180-degree LOAL datalink, and 16 m anti-missile/C-UAS proximity intercept.",
+                "Extended-range next-generation dogfight missile (AIM-9X Block III class). Combines 0.05 s TVC HOBS, 24 km kinetic loft, dual-band FPA imaging IRCCM with flare-blanking coast, 180-degree LOAL datalink, and 16 m anti-missile proximity intercept.",
                 "AAM3_single", 3.12f,
                 1.10f, 1.12f, 1.20f, 1.18f, 1220f, 32f, 24000f, -1f, -1f, -1f,
                 false, false, false, heloCompatible: false, fixedWingCompatible: true,

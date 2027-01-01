@@ -13,7 +13,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | Mod | Version | Needs | |
 |---|---|---|---|
 | [Ascendant's Aerial Refuel](src/AerialRefuel) | 0.1.0 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AerialRefuel-v0.1.0) |
-| [Ascendant's Armory](src/Armory) | 2.7.1 | Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Armory-v2.7.1) |
+| [Ascendant's Armory](src/Armory) | 2.7.2 | Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/Armory-v2.7.2) |
 | [Ascendant's Trident Reach](src/TridentReach) | 0.25.1 | Armory, NOCustomMaps | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/TridentReach-v0.25.1) |
 | [Ascendant's XL Hangar](src/XLHangar) | 2.0.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XLHangar-v2.0.1) |
 | [Ascendant's AH-1Z Viper](src/AH1Z) | 0.2.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH1Z-v0.2.0) |

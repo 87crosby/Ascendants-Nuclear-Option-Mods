@@ -87,7 +87,7 @@ namespace ArmoryRuntime
             // ---- Group 1: F-15EX Air Dominance & SEAD (5) ----
             new WestSpec(
                 "SIDEARM", "IRM-S8 Sidearm", "IRM-S8", "IRMS8",
-                "High-off-boresight imaging-infrared air-to-air missile (AIM-9X Block II class). Combines jet-vane TVC snap-turn agility, elite IIR flare rejection, and LOAL datalink mid-course steering.",
+                "High-off-boresight imaging-infrared air-to-air missile (AIM-9X Block II class). Combines jet-vane TVC snap-turn agility, 128x128 IIR focal-plane array IRCCM with flare-blanking coast, and 2-way LOAL datalink re-acquisition.",
                 "AAM3_single",
                 1.08f, 1.10f, 1.10f, 1.10f, -1f, 28f, 15000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false,
@@ -98,7 +98,7 @@ namespace ArmoryRuntime
 
             new WestSpec(
                 "LANCER", "AAM-40 Lancer", "AAM-40", "AAM40",
-                "Two-way datalink medium-long active-radar BVR missile (AIM-120D-3 AMRAAM class). Uses an F3R high-energy phased loft, Home-on-Jam tracking, and close-range ECCM.",
+                "Two-way datalink medium-long active-radar BVR missile (AIM-120D-3 AMRAAM F3R class). Features F3R digital ECCM, Doppler chaff discrimination, passive Home-on-Jam against radar jammers, and a high-energy phased loft.",
                 "AAM2_single",
                 1.06f, 1.08f, 1.18f, 1.22f, -1f, -1f, 65000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false,
@@ -109,7 +109,7 @@ namespace ArmoryRuntime
 
             new WestSpec(
                 "JAVELIN", "AAM-50 Javelin", "AAM-50", "AAM50",
-                "Next-generation stealth-bay long-range active-radar missile (AIM-260A JATM class). Wingless low-drag fuselage climbs into a steep loft and fires a second-pulse terminal kick inside 20 km with Home-on-Jam.",
+                "Next-generation stealth-bay long-range active-radar missile (AIM-260A JATM class). Wingless low-drag fuselage with second-pulse kick inside 20 km, GaN AESA burn-through, passive Home-on-Jam, DRFM/chaff rejection, 2-way datalink, and dual-mode terminal IIR backup.",
                 "AAM4_single",
                 1.06f, 1.10f, 1.28f, 1.22f, 1580f, -1f, 98000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false,
@@ -119,7 +119,7 @@ namespace ArmoryRuntime
 
             new WestSpec(
                 "GUNSLINGER", "AAM-74 Gunslinger", "AAM-74", "AAM74",
-                "Very-long-range air-launched fleet-defense interceptor (AIM-174B / SM-6 class). Ballistic-style stratospheric loft above 32 km with sustained endgame kick and Home-on-Jam to snipe AWACS and stand-off bombers.",
+                "Very-long-range air-launched fleet-defense interceptor (AIM-174B / SM-6 Block IB class). Stratospheric loft above 32 km with high-power Aegis-networked burn-through, passive Home-on-Jam against EW jammers, and Doppler chaff/DRFM rejection.",
                 "AAM4_single",
                 1.38f, 1.38f, 1.40f, 1.28f, 1720f, -1f, 135000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false,

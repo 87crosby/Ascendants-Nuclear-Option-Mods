@@ -34,10 +34,18 @@ namespace ArmoryRuntime
         internal static readonly FieldInfo SeekerProxyFuse = AccessTools.Field(typeof(MissileSeeker), "proximityFuse");
         internal static readonly FieldInfo SeekerWarning = AccessTools.Field(typeof(MissileSeeker), "triggerMissileWarning");
         internal static readonly FieldInfo IrFlareRej = AccessTools.Field(typeof(IRSeeker), "flareRejectionBase");
+        internal static readonly FieldInfo IrFlareRejExtra = AccessTools.Field(typeof(IRSeeker), "flareRejectionExtra");
+        internal static readonly FieldInfo IrExtraStart = AccessTools.Field(typeof(IRSeeker), "extraRejectionStartTime");
+        internal static readonly FieldInfo IrExtraEnd = AccessTools.Field(typeof(IRSeeker), "extraRejectionEndTime");
+        internal static readonly FieldInfo IrPosError = AccessTools.Field(typeof(IRSeeker), "positionalError");
+        internal static readonly FieldInfo IrDriftRate = AccessTools.Field(typeof(IRSeeker), "driftRate");
         internal static readonly FieldInfo ArhLoft = AccessTools.Field(typeof(ARHSeeker), "loftAmount");
         internal static readonly FieldInfo ArhTermRange = AccessTools.Field(typeof(ARHSeeker), "terminalRange");
         internal static readonly FieldInfo ArhJamTol = AccessTools.Field(typeof(ARHSeeker), "jamTolerance");
         internal static readonly FieldInfo ArhHomeOnJam = AccessTools.Field(typeof(ARHSeeker), "homeOnJam");
+        internal static readonly FieldInfo ArhHomingDelay = AccessTools.Field(typeof(ARHSeeker), "homingLockDelay");
+        internal static readonly FieldInfo ArhDatalinkErr = AccessTools.Field(typeof(ARHSeeker), "datalinkPositionalError");
+        internal static readonly FieldInfo ArhMinReacq = AccessTools.Field(typeof(ARHSeeker), "minReacquireRange");
         internal static readonly FieldInfo ArhMaxDatalinkAng = AccessTools.Field(typeof(ARHSeeker), "maxDatalinkAngle");
         internal static readonly FieldInfo ArhMaxTrackAng = AccessTools.Field(typeof(ARHSeeker), "maxTrackingAngle");
         internal static readonly FieldInfo ArhLockPersev = AccessTools.Field(typeof(ARHSeeker), "lockPerseverance");
@@ -293,6 +301,75 @@ namespace ArmoryRuntime
             }
             if (fixedHe > 0 || fixedNuke > 0)
                 log?.Invoke($"[Armory Warheads] Upgraded Shockwave effects on {fixedHe} heavy-HE and {fixedNuke} nuclear weapons.");
+        }
+
+        // Single-source-of-truth prefab CCM calibration for ALL Armory air-to-air missiles (Core + East + North + West + Europe + Gap):
+        // sets native 0.35.4 IRSeeker ramp-up IRCCM & FPA precision fields and calibrated AESA RadarParams / ECCM / HOJ fields.
+        internal static void ApplyAamCounterCountermeasures(Encyclopedia book, Action<string> log)
+        {
+            if (book == null || Encyclopedia.Lookup == null) return;
+            int irCount = 0, arhCount = 0;
+            foreach (var kv in ArmoryFlightProfiles.ByUnitKey)
+            {
+                var spec = kv.Value;
+                if (spec == null || (spec.IrCcm == null && spec.ArhEccm == null)) continue;
+                if (!Encyclopedia.Lookup.TryGetValue(kv.Key, out var ud) || !(ud is MissileDefinition md) || !md.unitPrefab)
+                    continue;
+                var go = md.unitPrefab;
+                if (spec.IrCcm != null)
+                {
+                    var ir = go.GetComponent<IRSeeker>();
+                    if (ir)
+                    {
+                        var c = spec.IrCcm;
+                        IrFlareRej?.SetValue(ir, c.BaseRejection);
+                        IrFlareRejExtra?.SetValue(ir, c.ExtraRejection);
+                        IrExtraStart?.SetValue(ir, c.RampStart);
+                        IrExtraEnd?.SetValue(ir, c.RampEnd);
+                        if (c.PosError > 0f) IrPosError?.SetValue(ir, c.PosError);
+                        if (c.DriftRate > 0f) IrDriftRate?.SetValue(ir, c.DriftRate);
+                        if (c.StealthNoWarn) SeekerWarning?.SetValue(ir, false);
+                        irCount++;
+                    }
+                }
+                if (spec.ArhEccm != null)
+                {
+                    var arh = go.GetComponent<ARHSeeker>();
+                    if (arh)
+                    {
+                        var e = spec.ArhEccm;
+                        ArhHomeOnJam?.SetValue(arh, e.HomeOnJam);
+                        ArhJamTol?.SetValue(arh, e.JamTolerance);
+                        ArhLockPersev?.SetValue(arh, e.LockPerseverance);
+                        ArhHomingDelay?.SetValue(arh, e.HomingLockDelay);
+                        ArhDatalinkErr?.SetValue(arh, e.DatalinkError);
+                        ArhMinReacq?.SetValue(arh, e.MinReacquireRange);
+                        if (e.TwoWayDatalink || e.HomeOnJam)
+                        {
+                            ArhMaxDatalinkAng?.SetValue(arh, 180f);
+                            float curTrack = ArhMaxTrackAng != null ? (float)ArhMaxTrackAng.GetValue(arh) : 60f;
+                            ArhMaxTrackAng?.SetValue(arh, Mathf.Max(curTrack, 75f));
+                        }
+                        if (e.MinTerminalRange > 0f && ArhTermRange != null)
+                        {
+                            float curTerm = (float)ArhTermRange.GetValue(arh);
+                            ArhTermRange.SetValue(arh, Mathf.Max(curTerm, e.MinTerminalRange));
+                        }
+                        if (ArhRadarParams != null)
+                        {
+                            var rp = (RadarParams)ArhRadarParams.GetValue(arh);
+                            if (e.MinRadarRange > 0f && rp.maxRange < e.MinRadarRange) rp.maxRange = e.MinRadarRange;
+                            rp.maxSignal = e.MaxSignal;
+                            rp.minSignal = e.MinSignal;
+                            rp.clutterFactor = e.ClutterFactor;
+                            rp.dopplerFactor = e.DopplerFactor;
+                            ArhRadarParams.SetValue(arh, rp);
+                        }
+                        arhCount++;
+                    }
+                }
+            }
+            log?.Invoke($"[Armory CCM] Calibrated authentic counter-countermeasures on {irCount} IR and {arhCount} ARH air-to-air missiles.");
         }
     }
 }
