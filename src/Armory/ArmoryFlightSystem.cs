@@ -137,6 +137,8 @@ namespace ArmoryRuntime
 
         static AccessTools.FieldRef<BallisticMissileGuidance, GlobalPosition> BallisticKnownPos;
         static AccessTools.FieldRef<BallisticMissileGuidance, float> BallisticArmDelay;
+        static AccessTools.FieldRef<SubmunitionDispenser, Missile> DispenserMissile;
+        static AccessTools.FieldRef<SubmunitionDispenser, float> DispenserDist;
 
         static Harmony eccmHarmony;
         static Harmony loftHarmony;
@@ -196,6 +198,8 @@ namespace ArmoryRuntime
 
                 BallisticKnownPos = AccessTools.FieldRefAccess<BallisticMissileGuidance, GlobalPosition>("knownPos");
                 BallisticArmDelay = AccessTools.FieldRefAccess<BallisticMissileGuidance, float>("armDelay");
+                DispenserMissile = AccessTools.FieldRefAccess<SubmunitionDispenser, Missile>("missile");
+                DispenserDist = AccessTools.FieldRefAccess<SubmunitionDispenser, float>("dispenseDistance");
 
                 // Patch IRSeeker, ARMSeeker, LaserSeeker, OpticalSeeker, OpticalSeekerCruiseMissile, BallisticMissileGuidance
                 mainHarmony.Patch(AccessTools.Method(typeof(IRSeeker), nameof(IRSeeker.Initialize)),
@@ -234,6 +238,10 @@ namespace ArmoryRuntime
                     postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(BallisticInitPostfix)));
                 mainHarmony.Patch(AccessTools.Method(typeof(BallisticMissileGuidance), nameof(BallisticMissileGuidance.Seek)),
                     postfix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(BallisticSeekPostfix)));
+
+                var dispCheck = AccessTools.Method(typeof(SubmunitionDispenser), "TargetApproachCheck");
+                if (dispCheck != null)
+                    mainHarmony.Patch(dispCheck, prefix: new HarmonyMethod(typeof(ArmoryFlightSystem), nameof(DispenserCheckPrefix)));
 
                 // Preserve exact Harmony IDs for seamless composition with MiG-31BM's MIG31LongbowEccm & MIG31LongbowLoft
                 eccmHarmony = new Harmony("local.longbow.eccm");
@@ -280,6 +288,102 @@ namespace ArmoryRuntime
 
         static bool Owned(Missile m) => m && m.LocalSim && m.gameObject.scene.IsValid() && !m.disabled && m.rb && m.definition;
         static bool Finite(Vector3 v) => ArmoryFlightProfiles.Finite(v.x) && ArmoryFlightProfiles.Finite(v.y) && ArmoryFlightProfiles.Finite(v.z);
+
+        // Closest-Point-of-Approach (CPA) proximity fuzing: never detonate prematurely 18-22 m ahead of a
+        // target while still closing head-on; trigger either on direct contact (<=6.5 m) or exact CPA pass.
+        static bool ShouldProxyDetonate(Missile m, Unit target, float radius, out Vector3 delta)
+        {
+            delta = Vector3.zero;
+            if (!m || !target || target.disabled || radius <= 0f || !m.IsArmed()) return false;
+            delta = target.GlobalPosition() - m.GlobalPosition();
+            if (!Finite(delta)) return false;
+            float dist = delta.magnitude;
+            if (dist > radius) return false;
+            if (dist <= 6.5f) return true;
+            Vector3 mVel = m.rb ? m.rb.linearVelocity : m.transform.forward * m.speed;
+            Vector3 tVel = target.rb ? target.rb.linearVelocity : Vector3.zero;
+            return Vector3.Dot(mVel - tVel, delta) <= 0f;
+        }
+
+        // Unified ridge-clearing ATGM top-attack steering shared by Marshal, Outrider, Cinder, Jackdaw, Bellthorn, Warpath, Magpie
+        static void ApplyAtgmTopAttack(Missile m, GlobalPosition known, Vector3 knownVel, FlightState f, bool isLaser, string phaseCruise, string phasePop, string phaseDive)
+        {
+            Vector3 delta = known - m.GlobalPosition();
+            if (!Finite(delta)) return;
+            float dist = delta.magnitude;
+            Vector3 flat = new Vector3(delta.x, 0f, delta.z);
+            float flatDist = flat.magnitude;
+            float vOff = ArmoryFlightProfiles.AtgmTopAttackOffset(dist, f.Range, m.speed, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange, f.Spec.PopUpHeight);
+
+            if (vOff > 0.5f)
+            {
+                GlobalPosition aim = known;
+                aim.y = known.y + vOff;
+
+                // Vault smoothly over intervening ridgelines on low-altitude helicopter launches without pushing nose up late
+                float effSpeed = m.speed > 120f ? m.speed : 420f;
+                float diveEnd = Mathf.Clamp(effSpeed * 1.95f, 700f, 1150f);
+                if (flatDist > diveEnd + 100f)
+                {
+                    Vector3 fwd = flat / flatDist;
+                    float lookAhead = Mathf.Clamp(effSpeed * 2.1f, 300f, Mathf.Min(1100f, flatDist - diveEnd * 0.45f));
+                    if (lookAhead > 120f)
+                    {
+                        float ridgeY = SampleRidgeHeight(m.GlobalPosition(), fwd, lookAhead, known.y);
+                        float expectedY = Mathf.Lerp(m.GlobalPosition().y, aim.y, Mathf.Clamp01(lookAhead / flatDist));
+                        if (ridgeY + 65f > expectedY)
+                        {
+                            GlobalPosition wp = m.GlobalPosition() + fwd * lookAhead;
+                            wp.y = Mathf.Max(ridgeY + 90f, aim.y);
+                            m.SetAimpoint(wp, knownVel);
+                            f.Phase = phaseCruise;
+                            return;
+                        }
+                    }
+                }
+
+                m.SetAimpoint(aim, knownVel);
+                float popStart = Mathf.Max(f.Spec.TerminalDiveRange, diveEnd + 650f);
+                f.Phase = dist <= popStart ? phasePop : phaseCruise;
+            }
+            else
+            {
+                // Even during terminal dive (>420 m out), check per-point LOS against the straight dive ray so an
+                // intervening hill crest is vaulted cleanly without ever false-triggering on flat terrain.
+                if (flatDist > 420f)
+                {
+                    Vector3 fwd = flat / flatDist;
+                    float[] ts = { 0.28f, 0.50f, 0.70f };
+                    float worstDeficit = 0f, bestT = 0f, bestH = 0f;
+                    for (int k = 0; k < ts.Length; k++)
+                    {
+                        float t = ts[k];
+                        float h = SampleGroundHeight(m.GlobalPosition() + fwd * (flatDist * t), known.y);
+                        float lineY = Mathf.Lerp(m.GlobalPosition().y, known.y, t);
+                        float deficit = (h + 18f) - lineY;
+                        if (deficit > worstDeficit) { worstDeficit = deficit; bestT = t; bestH = h; }
+                    }
+                    if (worstDeficit > 0f)
+                    {
+                        GlobalPosition clearWp = m.GlobalPosition() + fwd * Mathf.Clamp(flatDist * bestT, 200f, 550f);
+                        clearWp.y = Mathf.Max(bestH + 45f, m.GlobalPosition().y + 15f);
+                        m.SetAimpoint(clearWp, knownVel);
+                        f.Phase = phasePop;
+                        return;
+                    }
+                }
+
+                // Direct roof plunge: for OpticalSeeker, preserve native gravity-drop compensation (SendTargetInfo);
+                // for LaserSeeker (which has no native gravity lead), add exact ballistic gravity compensation.
+                if (isLaser)
+                {
+                    float ttt = dist / Mathf.Max(m.speed, 65f);
+                    GlobalPosition gravAim = known + Vector3.up * Mathf.Min(110f, 4.905f * ttt * ttt);
+                    m.SetAimpoint(gravAim, knownVel);
+                }
+                f.Phase = phaseDive;
+            }
+        }
 
         static bool EnabledFor(FlightProfileSpec spec)
         {
@@ -370,23 +474,20 @@ namespace ArmoryRuntime
                     f.Phase = "ir-track";
                 }
 
-                // Anti-missile & close-in proximity intercept (IRIS-T, AIM-9X Blk III, Stinger ATAS, TY-90 Sky Swallow)
+                // Anti-missile & close-in CPA proximity intercept (IRIS-T, AIM-9X Blk III, Stinger ATAS, TY-90 Sky Swallow)
                 bool supportsIrProxy = f.Spec.Archetype == FlightArchetype.EuroIrisTHobs ||
                                        f.Spec.Archetype == FlightArchetype.WestAim9xBlk3 ||
                                        f.Spec.Archetype == FlightArchetype.WestStingerAtas ||
                                        f.Spec.Archetype == FlightArchetype.EastTy90HeloAam;
-                if (supportsIrProxy && f.Spec.ProxyAirRadius > 0f && m.IsArmed())
+                if (supportsIrProxy && f.Spec.ProxyAirRadius > 0f)
                 {
                     var tgt = SeekerTarget(__instance) ?? f.LockedTarget;
-                    if (tgt != null && !tgt.disabled && (tgt is Missile || tgt is Aircraft))
+                    if (tgt != null && (tgt is Missile || tgt is Aircraft) &&
+                        ShouldProxyDetonate(m, tgt, f.Spec.ProxyAirRadius, out Vector3 d))
                     {
-                        Vector3 d = tgt.GlobalPosition() - m.GlobalPosition();
-                        if (Finite(d) && d.magnitude <= f.Spec.ProxyAirRadius)
-                        {
-                            f.Phase = "ir-proxy-intercept";
-                            m.Detonate(-d.normalized, false, false);
-                            return;
-                        }
+                        f.Phase = "ir-proxy-intercept";
+                        m.Detonate(-d.normalized, false, false);
+                        return;
                     }
                 }
 
@@ -590,27 +691,31 @@ namespace ArmoryRuntime
 
             float dist = (ArhKnownPos(__instance) - m.GlobalPosition()).magnitude;
 
-            // Peregrine / SACM hard-kill anti-missile & close-in proximity intercept
-            if (flight.Spec.Archetype == FlightArchetype.WestPeregrineSacm && flight.Spec.ProxyAirRadius > 0f && m.IsArmed())
+            // Peregrine / SACM hard-kill anti-missile & close-in CPA proximity intercept
+            if (flight.Spec.Archetype == FlightArchetype.WestPeregrineSacm && flight.Spec.ProxyAirRadius > 0f)
             {
                 var tgt = SeekerTarget(__instance) ?? flight.Target;
-                if (tgt != null && !tgt.disabled && (tgt is Missile || tgt is Aircraft))
+                if (tgt != null && (tgt is Missile || tgt is Aircraft) &&
+                    ShouldProxyDetonate(m, tgt, flight.Spec.ProxyAirRadius, out Vector3 d))
                 {
-                    Vector3 d = tgt.GlobalPosition() - m.GlobalPosition();
-                    if (Finite(d) && d.magnitude <= flight.Spec.ProxyAirRadius)
-                    {
-                        m.Detonate(-d.normalized, false, false);
-                        return;
-                    }
+                    m.Detonate(-d.normalized, false, false);
+                    return;
                 }
             }
 
-            // MBDA Meteor throttleable ducted-ramjet & AFLRW extreme-range upper-atmosphere cruise sustain
+            // MBDA Meteor, PL-21 Aurora/Nimbus ramjets & AFLRW extreme-range upper-atmosphere cruise sustain
             if (flight.Spec.Archetype == FlightArchetype.EuroMeteorRamjet && m.timeSinceSpawn > 4.0f && m.rb)
             {
                 float wantCruise = flight.DualPulseTriggered ? 1480f : 1280f;
                 if (!m.EngineOn() && m.speed < wantCruise)
                     m.rb.AddForce(m.transform.forward * (m.rb.mass * (flight.DualPulseTriggered ? 88f : 56f)), ForceMode.Force);
+            }
+            else if (flight.Spec.Archetype == FlightArchetype.EastArhRamjet && m.timeSinceSpawn > 4.0f && m.rb)
+            {
+                float top = flight.Spec.SprintTopSpeed > 100f ? flight.Spec.SprintTopSpeed : 1600f;
+                float wantCruise = flight.DualPulseTriggered ? top * 0.94f : top * 0.84f;
+                if (m.speed < wantCruise)
+                    m.rb.AddForce(m.transform.forward * (m.rb.mass * (flight.DualPulseTriggered ? 78f : 52f)), ForceMode.Force);
             }
             else if (flight.Spec.Archetype == FlightArchetype.WestAflrwUltra && m.timeSinceSpawn > 5.0f && m.rb)
             {
@@ -667,7 +772,7 @@ namespace ArmoryRuntime
         {
             var m = __instance.GetComponent<Missile>();
             if (!Owned(m) || !States.TryGetValue(m, out var f) || f.Failed) return;
-            bool isIbis = f.Spec.Archetype == FlightArchetype.EastArmSead;
+            bool isIbis = f.Spec.Archetype == FlightArchetype.EastArmSead || f.Spec.Archetype == FlightArchetype.CoreBodkinSead;
             bool isShrike = f.Spec.Archetype == FlightArchetype.WestAargmEr || f.Spec.Archetype == FlightArchetype.WestSiawStandIn;
             bool isAlarm = f.Spec.Archetype == FlightArchetype.EuroAlarmLoiter;
             if (!isIbis && !isShrike && !isAlarm) return;
@@ -778,14 +883,14 @@ namespace ArmoryRuntime
                     aim.y += extraLoft;
                     if (radar != null) f.Phase = "arm-sead-loft";
                 }
-                // AARGM-ER terminal CIWS-evading weave between 6 km and 1.2 km
-                if (isShrike && f.Spec.WeaveAmplitude > 0f && dist > 1200f && dist < 6000f)
+                // AARGM-ER / SiAW terminal CIWS-evading weave between 9.5 km and 2.6 km (tapers to zero with >=1.7 s left at Mach 4+)
+                if (isShrike && f.Spec.WeaveAmplitude > 0f && dist > 2600f && dist < 9500f)
                 {
                     Vector3 flat = new Vector3(delta.x, 0f, delta.z);
                     Vector3 fwd = flat.sqrMagnitude > 1f ? flat.normalized : m.transform.forward;
                     Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
                     float weave = ArmoryFlightProfiles.TerminalSeaWeave(m.timeSinceSpawn, dist, f.Seed,
-                        f.Spec.WeaveAmplitude, f.Spec.WeaveFrequency, 1200f, 6000f);
+                        f.Spec.WeaveAmplitude, f.Spec.WeaveFrequency, 2600f, 9500f);
                     f.SideOffset = weave;
                     aim += right * weave;
                 }
@@ -837,12 +942,12 @@ namespace ArmoryRuntime
                 if (!Finite(delta)) return;
                 float dist = delta.magnitude;
 
-                // Anti-helicopter / C-UAS proximity detonation (Vikhr-M & APKWS-II FALCO)
-                if (f.Spec.ProxyAirRadius > 0f && target != null && !target.disabled &&
-                    (target is Aircraft || target is Missile) && m.IsArmed() && dist <= f.Spec.ProxyAirRadius)
+                // Anti-helicopter / C-UAS CPA proximity detonation (Vikhr-M & APKWS-II FALCO)
+                if (f.Spec.ProxyAirRadius > 0f && target != null && (target is Aircraft || target is Missile) &&
+                    ShouldProxyDetonate(m, target, f.Spec.ProxyAirRadius, out Vector3 proxyDelta))
                 {
                     f.Phase = "laser-proxy-detonate";
-                    m.Detonate(-delta.normalized, false, false);
+                    m.Detonate(-proxyDelta.normalized, false, false);
                     return;
                 }
 
@@ -866,17 +971,9 @@ namespace ArmoryRuntime
                 }
                 else if (f.Spec.Archetype == FlightArchetype.WestHellfireLaser || f.Spec.Archetype == FlightArchetype.EastAkd10Laser)
                 {
-                    // Hellfire-R / AKD-10 laser top-attack ballistic loft over cover
+                    // Hellfire-R / AKD-10 laser top-attack ballistic loft over cover with ridge clearance
                     if (m.timeSinceSpawn < 0.35f) return;
-                    float vOff = ArmoryFlightProfiles.KhrizantemaVerticalOffset(dist, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange, f.Spec.PopUpHeight);
-                    var aim = known;
-                    if (vOff > 0.5f)
-                    {
-                        aim.y = Mathf.Max(aim.y, known.y + vOff);
-                        f.Phase = dist <= f.Spec.TerminalDiveRange ? "laser-top-pop" : "laser-loft";
-                    }
-                    else f.Phase = "laser-roof-dive";
-                    m.SetAimpoint(aim, LaserKnownVel(__instance));
+                    ApplyAtgmTopAttack(m, known, LaserKnownVel(__instance), f, isLaser: true, "laser-loft", "laser-top-pop", "laser-roof-dive");
                 }
                 else if (f.Spec.Archetype == FlightArchetype.EastAkd9Light)
                 {
@@ -966,7 +1063,7 @@ namespace ArmoryRuntime
                         StepGlideBomb(m, __instance, f);
                         break;
                     case FlightArchetype.WestHacmScramjet:
-                        StepHacmScramjet(m, __instance, f);
+                        StepHighSpeedHypersonic(m, __instance, f);
                         break;
                     case FlightArchetype.WestMopPenetrator:
                         StepMopPenetrator(m, __instance, f);
@@ -1068,11 +1165,12 @@ namespace ArmoryRuntime
             float dist = delta.magnitude;
             var target = SeekerTarget(seeker);
 
-            // Proximity burst vs low-flying helicopters
-            if (f.Spec.ProxyAirRadius > 0f && target is Aircraft && !target.disabled && m.IsArmed() && dist <= f.Spec.ProxyAirRadius)
+            // CPA proximity burst vs low-flying helicopters
+            if (f.Spec.ProxyAirRadius > 0f && target is Aircraft &&
+                ShouldProxyDetonate(m, target, f.Spec.ProxyAirRadius, out Vector3 proxyDelta))
             {
                 f.Phase = "proxy-detonate";
-                m.Detonate(-delta.normalized, false, false);
+                m.Detonate(-proxyDelta.normalized, false, false);
                 return;
             }
 
@@ -1105,21 +1203,8 @@ namespace ArmoryRuntime
                 }
             }
             var known = OptKnownPos(seeker);
-            Vector3 delta = known - m.GlobalPosition();
-            if (!Finite(delta)) return;
-            float dist = delta.magnitude;
-            float vOff = ArmoryFlightProfiles.KhrizantemaVerticalOffset(dist, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange, f.Spec.PopUpHeight);
-            if (vOff > 0.5f)
-            {
-                var aim = Aimpoint(m);
-                aim.y = Mathf.Max(aim.y, known.y + vOff);
-                m.SetAimpoint(aim, TargetVelocity(m));
-                f.Phase = dist <= f.Spec.TerminalDiveRange ? "top-attack-pop" : "mmw-cruise";
-            }
-            else
-            {
-                f.Phase = "roof-dive";
-            }
+            if (m.timeSinceSpawn < 0.45f) return;
+            ApplyAtgmTopAttack(m, known, TargetVelocity(m), f, isLaser: false, "mmw-cruise", "top-attack-pop", "roof-dive");
         }
 
         static void StepLodestar(Missile m, OpticalSeeker seeker, FlightState f)
@@ -1167,7 +1252,7 @@ namespace ArmoryRuntime
             Vector3 delta = known - m.GlobalPosition();
             if (!Finite(delta)) return;
             float flatDist = new Vector3(delta.x, 0f, delta.z).magnitude;
-            float cruiseY = ArmoryFlightProfiles.LmurCruiseHeight(m.timeSinceSpawn, flatDist, f.Range, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange);
+            float cruiseY = ArmoryFlightProfiles.LmurCruiseHeight(m.timeSinceSpawn, flatDist, f.Range, m.speed, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange);
 
             if (cruiseY > 2f)
             {
@@ -1184,16 +1269,18 @@ namespace ArmoryRuntime
                     f.SprintActive = true;
                 }
                 // Multi-point ridge clearance so LOAL / Akeron / LMUR shots climb smoothly over steep ridgelines
-                float lookAhead = Mathf.Clamp(m.speed * 3.8f, 350f, 1400f);
+                float lookAhead = Mathf.Clamp(m.speed * 3.2f, 350f, Mathf.Min(1300f, flatDist));
                 Vector3 fwd = flatDist > 1f ? new Vector3(delta.x / flatDist, 0f, delta.z / flatDist) : m.transform.forward;
-                float ridgeY = SampleRidgeHeight(m.GlobalPosition(), fwd, Mathf.Min(lookAhead, flatDist), known.y);
-                GlobalPosition wp = m.GlobalPosition() + fwd * Mathf.Min(lookAhead, flatDist);
-                wp.y = Mathf.Max(known.y + cruiseY, ridgeY + Mathf.Max(140f, Mathf.Min(cruiseY, 220f)));
+                float ridgeY = SampleRidgeHeight(m.GlobalPosition(), fwd, lookAhead, known.y);
+                float ridgeMargin = flatDist < 2200f ? Mathf.Min(cruiseY, 110f) : Mathf.Max(140f, Mathf.Min(cruiseY, 220f));
+                GlobalPosition wp = m.GlobalPosition() + fwd * lookAhead;
+                wp.y = Mathf.Max(known.y + cruiseY, ridgeY + ridgeMargin);
                 m.SetAimpoint(wp, TargetVelocity(m));
-                f.Phase = m.timeSinceSpawn < 2.0f ? "lmur-climb" : (flatDist < f.Spec.TerminalDiveRange ? "lmur-dive-entry" : "lmur-cruise");
+                f.Phase = m.timeSinceSpawn < 1.8f ? "lmur-climb" : (flatDist < f.Spec.TerminalDiveRange ? "lmur-dive-entry" : "lmur-cruise");
             }
             else
             {
+                // Preserve native OpticalSeeker gravity-compensated terminal dive onto targetTransform
                 f.Phase = "lmur-terminal";
             }
         }
@@ -1471,21 +1558,7 @@ namespace ArmoryRuntime
 
             if (m.timeSinceSpawn < 0.45f) return;
             var known = OptKnownPos(seeker);
-            Vector3 delta = known - m.GlobalPosition();
-            if (!Finite(delta)) return;
-            float dist = delta.magnitude;
-            float vOff = ArmoryFlightProfiles.KhrizantemaVerticalOffset(dist, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange, f.Spec.PopUpHeight);
-            if (vOff > 0.5f)
-            {
-                var aim = Aimpoint(m);
-                aim.y = Mathf.Max(aim.y, known.y + vOff);
-                m.SetAimpoint(aim, TargetVelocity(m));
-                f.Phase = dist <= f.Spec.TerminalDiveRange ? "brimstone-top-pop" : "brimstone-mmw-sprint";
-            }
-            else
-            {
-                f.Phase = "brimstone-roof-dive";
-            }
+            ApplyAtgmTopAttack(m, known, TargetVelocity(m), f, isLaser: false, "brimstone-mmw-sprint", "brimstone-top-pop", "brimstone-roof-dive");
         }
 
         static void StepEuroSpear3(Missile m, OpticalSeeker seeker, FlightState f)
@@ -1632,15 +1705,7 @@ namespace ArmoryRuntime
                 f.SprintActive = true;
             }
 
-            float vOff = ArmoryFlightProfiles.KhrizantemaVerticalOffset(dist, f.Spec.CruiseAgl, f.Spec.TerminalDiveRange, f.Spec.PopUpHeight);
-            if (vOff > 0.5f)
-            {
-                var aim = Aimpoint(m);
-                aim.y = Mathf.Max(aim.y, known.y + vOff);
-                m.SetAimpoint(aim, TargetVelocity(m));
-                f.Phase = dist <= f.Spec.TerminalDiveRange ? "mmw-roof-pop" : "mmw-sprint";
-            }
-            else f.Phase = "mmw-roof-dive";
+            ApplyAtgmTopAttack(m, known, TargetVelocity(m), f, isLaser: false, "mmw-sprint", "mmw-roof-pop", "mmw-roof-dive");
         }
 
         static void StepHunterKillerLoiter(Missile m, OpticalSeeker seeker, FlightState f)
@@ -1883,10 +1948,10 @@ namespace ArmoryRuntime
             if (flatDist > f.Spec.TerminalDiveRange)
             {
                 Vector3 fwd = flatDist > 1f ? flat / flatDist : m.transform.forward;
-                float ahead = Mathf.Min(flatDist, Mathf.Clamp(m.speed * 2.5f, 350f, 1100f));
-                float groundY = SampleGroundHeight(m.GlobalPosition() + fwd * ahead, known.y);
+                float ahead = Mathf.Min(flatDist, Mathf.Clamp(m.speed * 2.8f, 400f, 1200f));
+                float ridgeY = SampleRidgeHeight(m.GlobalPosition(), fwd, ahead, known.y);
                 GlobalPosition wp = m.GlobalPosition() + fwd * ahead;
-                wp.y = Mathf.Max(known.y + f.Spec.CruiseAgl, groundY + 12f);
+                wp.y = Mathf.Max(known.y + f.Spec.CruiseAgl, Mathf.Max(ridgeY + 24f, 14f));
                 m.SetAimpoint(wp, TargetVelocity(m));
                 f.Phase = "yj9-wave-skim";
             }
@@ -2280,7 +2345,7 @@ namespace ArmoryRuntime
                         m.SetAimpoint(aim, TargetVelocity(m));
                     }
                     // Precision strategic airburst right over target at optimal height
-                    if (m.IsArmed() && dist < 260f && m.GlobalPosition().y - known.y >= 150f)
+                    if (m.IsArmed() && dist < 185f && m.GlobalPosition().y - known.y >= 130f)
                     {
                         f.Phase = f.Spec.Archetype == FlightArchetype.EastCj20Nuke ? "cj20n-airburst" : "lrso-airburst";
                         m.Detonate(Vector3.down, false, false);
@@ -2342,7 +2407,18 @@ namespace ArmoryRuntime
         {
             var m = __instance.GetComponent<Missile>();
             var f = InitState(m, BallisticKnownPos(__instance));
-            if (f == null || !IsCustomBallistic(f.Spec.Archetype)) return;
+            if (f == null) return;
+            if (f.Spec.Archetype == FlightArchetype.CoreHarrowMirv)
+            {
+                f.LockedTarget = SeekerTarget(__instance);
+                BallisticArmDelay(__instance) = 4f;
+                m.DeployFins();
+                m.SetTorque(2.2f, 24f);
+                TurnRate(m) = 24f;
+                f.Phase = "mirv-boost";
+                return;
+            }
+            if (!IsCustomBallistic(f.Spec.Archetype)) return;
             if (f.Range < 1000f) { States.Remove(m); return; }
             f.LockedTarget = SeekerTarget(__instance);
             BallisticArmDelay(__instance) = 4f;
@@ -2381,6 +2457,36 @@ namespace ArmoryRuntime
             var m = __instance.GetComponent<Missile>();
             if (!Owned(m) || !States.TryGetValue(m, out var f) || f.Failed || m.timeSinceSpawn < 1.1f) return;
             var arch = f.Spec.Archetype;
+            if (arch == FlightArchetype.CoreHarrowMirv)
+            {
+                // Guide BRM-16 Harrow on a range-scaled ballistic arc (10-38 km apogee) so both 22-45 km tactical
+                // and 80-150 km strategic launches accelerate cleanly to Mach 4-6+ and pitch onto the target before RV split!
+                var mKnown = BallisticKnownPos(__instance);
+                Vector3 mDelta = mKnown - m.GlobalPosition();
+                Vector3 mFlat = new Vector3(mDelta.x, 0f, mDelta.z);
+                if (!Finite(mDelta) || !Finite(m.rb.linearVelocity)) return;
+                f.Progress = Math.Max(f.Progress, ArmoryFlightProfiles.Clamp01(Vector3.Dot(m.GlobalPosition() - f.Launch, f.Direction) / f.Range));
+                float mDist = mFlat.magnitude;
+                Vector3 mFwd = mDist > 1f ? mFlat / mDist : f.Direction;
+                float apogee = Mathf.Clamp(f.Range * 0.42f, 9500f, 38000f);
+                if (f.Progress < 0.44f && mDist > 9000f)
+                {
+                    float ahead = Mathf.Min(mDist, Mathf.Clamp(m.speed * 5f, 3000f, 10000f));
+                    float climbFrac = ArmoryFlightProfiles.Smooth(f.Progress / 0.44f);
+                    float wantY = mKnown.y + Mathf.Lerp(Mathf.Max(0f, f.Launch.y - mKnown.y), apogee, climbFrac);
+                    GlobalPosition wp = m.GlobalPosition() + mFwd * ahead;
+                    wp.y = wantY;
+                    m.SetAimpoint(wp, TargetVelocity(m));
+                    f.Phase = "mirv-boost";
+                }
+                else
+                {
+                    // Align plunging MIRV bus straight at target so all 16 unpowered RVs eject down the dive corridor
+                    m.SetAimpoint(mKnown, TargetVelocity(m));
+                    f.Phase = "mirv-align";
+                }
+                return;
+            }
             if (!IsCustomBallistic(arch)) return;
             try
             {
@@ -2449,6 +2555,17 @@ namespace ArmoryRuntime
                 if (f.Impact) { point = known; f.Phase = "impact"; }
                 if (Finite(point - m.GlobalPosition())) m.SetAimpoint(point, TargetVelocity(m));
 
+                // Prevent Mach 5-7 hypersonic penetrators (Skewer / ARRW / YJ-21 / YJ-20) from glancing/bouncing off dirt at CPA
+                if (f.Impact && m.IsArmed() && !isJl1)
+                {
+                    float slant = delta.magnitude;
+                    if (slant <= 18f && (slant <= 7f || Vector3.Dot(m.rb.linearVelocity, delta) <= 0f))
+                    {
+                        m.Detonate(Vector3.down, false, true);
+                        return;
+                    }
+                }
+
                 if (isSkewer) ReactiveCountermeasures(m, f, maxCharges: 16);
                 else if (isJl1) ReactiveCountermeasures(m, f, maxCharges: 10);
                 else if (isWaverider) ReactiveCountermeasures(m, f, maxCharges: 8);
@@ -2461,6 +2578,28 @@ namespace ArmoryRuntime
                 }
             }
             catch (Exception ex) { f.Failed = true; log?.LogError("[Armory Flight] Ballistic boost-glide step failed: " + ex); }
+        }
+
+        // Prevent BRM-16 Harrow MIRV buses from prematurely dispensing unpowered RVs 3 s after launch
+        // on 20-35 km medium-range shots before the booster has climbed, accelerated, and aligned down the dive corridor.
+        static bool DispenserCheckPrefix(SubmunitionDispenser __instance)
+        {
+            if (DispenserMissile == null || DispenserDist == null) return true;
+            var m = DispenserMissile(__instance);
+            if (!Owned(m) || !States.TryGetValue(m, out var f) || f.Spec.Archetype != FlightArchetype.CoreHarrowMirv)
+                return true;
+            if (m.timeSinceSpawn < 8f || f.Progress < 0.44f) return false;
+            if (m.EngineOn() && m.speed < 620f) return false;
+            if (m.targetID.TryGetUnit(out var tgt) && tgt != null)
+            {
+                Vector3 d = tgt.GlobalPosition() - m.GlobalPosition();
+                float dist = d.magnitude;
+                float effDispense = Mathf.Min(DispenserDist(__instance), Mathf.Max(10500f, f.Range * 0.56f));
+                if (dist > effDispense) return false;
+                if (d.sqrMagnitude > 1f && Vector3.Angle(m.transform.forward, d) > 45f && dist > 8500f) return false;
+            }
+            f.Phase = "mirv-dispense";
+            return true;
         }
 
         static void ReactiveCountermeasures(Missile m, FlightState f, int maxCharges)

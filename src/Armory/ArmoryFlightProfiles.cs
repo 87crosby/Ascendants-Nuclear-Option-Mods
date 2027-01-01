@@ -11,6 +11,8 @@ namespace ArmoryRuntime
         SkewerBoostGlide,
         LongbowVlraam,
         FangIrccm,
+        CoreBodkinSead,          // ARAD-150 Bodkin
+        CoreHarrowMirv,          // BRM-16 Harrow MIRV Bus
         // Armory North (5 helicopter weapons)
         NorthAtakaFlat,          // AGM-120 Spindle
         NorthKhrizantemaDual,    // AGM-123 Bellthorn
@@ -183,6 +185,9 @@ namespace ArmoryRuntime
             ["TU160_ALBM"] = new FlightProfileSpec(FlightArchetype.RamrodBallistic),
             ["TU160_ALBM_N20"] = new FlightProfileSpec(FlightArchetype.RamrodBallistic),
             ["TU160_HGV"] = new FlightProfileSpec(FlightArchetype.SkewerBoostGlide),
+            ["TU160_ARMB"] = new FlightProfileSpec(FlightArchetype.CoreBodkinSead, loftMinRange: 18000f, loftMaxOffset: 10000f, loftHandoffRange: 11000f),
+            ["TU160_MIRV"] = new FlightProfileSpec(FlightArchetype.CoreHarrowMirv),
+            ["TU160_MIRV_N1"] = new FlightProfileSpec(FlightArchetype.CoreHarrowMirv),
             ["SU35_R37M"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
             ["MR35_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
             ["STU53_AAM58"] = new FlightProfileSpec(FlightArchetype.LongbowVlraam, loftMinRange: 50000f, loftMaxOffset: 60000f, loftHandoffRange: 30000f, closeRangeEccm: true),
@@ -211,8 +216,8 @@ namespace ArmoryRuntime
             ["ARMORY_J20_CIRRUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 20000f, loftMaxOffset: 15000f, loftHandoffRange: 13000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 18000f),
             ["J35_Torrent"] = new FlightProfileSpec(FlightArchetype.EastArhDualPulse, loftMinRange: 19000f, loftMaxOffset: 14000f, loftHandoffRange: 12500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 17000f),
             ["J35_Tempest"] = new FlightProfileSpec(FlightArchetype.EastArhVlraam, loftMinRange: 45000f, loftMaxOffset: 52000f, loftHandoffRange: 28000f, closeRangeEccm: true),
-            ["ARMORY_J20_AURORA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 30000f, loftMaxOffset: 24000f, loftHandoffRange: 16000f, closeRangeEccm: true),
-            ["ARMORY_EAST_NIMBUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 28000f, loftMaxOffset: 22000f, loftHandoffRange: 15500f, closeRangeEccm: true),
+            ["ARMORY_J20_AURORA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1650f),
+            ["ARMORY_EAST_NIMBUS_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhRamjet, loftMinRange: 26000f, loftMaxOffset: 18000f, loftHandoffRange: 15500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1600f),
             ["ARMORY_EAST_SQUALL_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 9500f, loftHandoffRange: 11000f),
             ["ARMORY_EAST_VEGA_UNIT"] = new FlightProfileSpec(FlightArchetype.EastArhMedium, loftMinRange: 18000f, loftMaxOffset: 12000f, loftHandoffRange: 11500f, closeRangeEccm: true),
 
@@ -238,7 +243,7 @@ namespace ArmoryRuntime
             ["ARMORY_WEST_LANCER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAmraamD3, loftMinRange: 18000f, loftMaxOffset: 7500f, loftHandoffRange: 11000f, closeRangeEccm: true),
             ["ARMORY_WEST_JAVELIN_UNIT"] = new FlightProfileSpec(FlightArchetype.WestJatmDualPulse, loftMinRange: 24000f, loftMaxOffset: 13500f, loftHandoffRange: 14000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 20000f),
             ["ARMORY_WEST_GUNSLINGER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSm6Vlraam, loftMinRange: 32000f, loftMaxOffset: 24000f, loftHandoffRange: 18000f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 26000f),
-            ["ARMORY_WEST_SHRIKE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAargmEr, loftMinRange: 12000f, loftMaxOffset: 14000f, loftHandoffRange: 8500f, weaveAmplitude: 190f, weaveFrequency: 2.1f),
+            ["ARMORY_WEST_SHRIKE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestAargmEr, loftMinRange: 12000f, loftMaxOffset: 14000f, loftHandoffRange: 8500f, weaveAmplitude: 140f, weaveFrequency: 1.9f),
             ["ARMORY_WEST_SPECTRE_UNIT"] = new FlightProfileSpec(FlightArchetype.WestJassmStealth, cruiseAgl: 18f, terminalDiveRange: 2400f, popUpHeight: 185f, weaveAmplitude: 260f, weaveFrequency: 1.25f),
             ["ARMORY_WEST_SEAWRAITH_UNIT"] = new FlightProfileSpec(FlightArchetype.WestLrasmAutonomous, cruiseAgl: 6f, terminalDiveRange: 6500f, popUpHeight: 65f, weaveAmplitude: 310f, weaveFrequency: 1.40f),
             ["ARMORY_WEST_SENTINEL_UNIT"] = new FlightProfileSpec(FlightArchetype.WestLrsoNuclear, cruiseAgl: 22f, terminalDiveRange: 2600f, popUpHeight: 320f, weaveAmplitude: 220f, weaveFrequency: 1.05f),
@@ -285,7 +290,7 @@ namespace ArmoryRuntime
             ["ARMORY_WEST_SLAM_ER_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSlamErMitl, cruiseAgl: 120f, terminalDiveRange: 2300f, popUpHeight: 185f, sprintTopSpeed: 275f),
             ["ARMORY_WEST_HARPOON_UNIT"] = new FlightProfileSpec(FlightArchetype.WestHarpoonSkim, cruiseAgl: 4.5f, terminalDiveRange: 2300f, popUpHeight: 115f, sprintTopSpeed: 280f),
             ["ARMORY_WEST_QUICKSINK_UNIT"] = new FlightProfileSpec(FlightArchetype.WestQuicksinkMaritime, terminalDiveRange: 1800f, glideSlopeBias: 0.14f),
-            ["ARMORY_WEST_SIAW_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSiawStandIn, loftMinRange: 11000f, loftMaxOffset: 13500f, loftHandoffRange: 8000f, weaveAmplitude: 210f, weaveFrequency: 2.25f),
+            ["ARMORY_WEST_SIAW_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSiawStandIn, loftMinRange: 11000f, loftMaxOffset: 13500f, loftHandoffRange: 8000f, weaveAmplitude: 140f, weaveFrequency: 2.0f),
             ["ARMORY_WEST_PJDAM_UNIT"] = new FlightProfileSpec(FlightArchetype.WestPoweredJdam, cruiseAgl: 320f, terminalDiveRange: 2100f, sprintTopSpeed: 235f, glideSlopeBias: 0.15f),
             ["ARMORY_WEST_SDB1_UNIT"] = new FlightProfileSpec(FlightArchetype.WestSdb1Glide, terminalDiveRange: 1500f, glideSlopeBias: 0.21f),
             ["ARMORY_WEST_GBU72_UNIT"] = new FlightProfileSpec(FlightArchetype.WestGbu72Penetrator, terminalDiveRange: 2100f, glideSlopeBias: 0.10f),
@@ -310,12 +315,12 @@ namespace ArmoryRuntime
             ["ARMORY_EAST_BA21_UNIT"] = new FlightProfileSpec(FlightArchetype.EastBa21DualMode, cruiseAgl: 160f, terminalDiveRange: 1550f, popUpHeight: 280f, sprintTopSpeed: 490f),
             ["ARMORY_EAST_CM502KG_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCm502Mitl, cruiseAgl: 310f, terminalDiveRange: 1650f, popUpHeight: 230f, sprintTopSpeed: 245f),
             ["ARMORY_EAST_TY90_UNIT"] = new FlightProfileSpec(FlightArchetype.EastTy90HeloAam, flareRejection: 22f, tvcSnapSeconds: 0.55f, tvcTorqueBoost: 1.06f, proxyAirRadius: 18f),
-            ["ARMORY_EAST_YJ9_UNIT"] = new FlightProfileSpec(FlightArchetype.EastYj9LightAshm, cruiseAgl: 6f, terminalDiveRange: 1600f, sprintTopSpeed: 290f),
+            ["ARMORY_EAST_YJ9_UNIT"] = new FlightProfileSpec(FlightArchetype.EastYj9LightAshm, cruiseAgl: 12f, terminalDiveRange: 1600f, sprintTopSpeed: 290f),
             ["ARMORY_EAST_CJ20_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCj20Cruise, cruiseAgl: 20f, terminalDiveRange: 2500f, popUpHeight: 190f, weaveAmplitude: 250f, weaveFrequency: 1.15f, sprintTopSpeed: 285f),
             ["ARMORY_EAST_CJ20N_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCj20Nuke, cruiseAgl: 22f, terminalDiveRange: 2600f, popUpHeight: 340f, weaveAmplitude: 230f, weaveFrequency: 1.10f, sprintTopSpeed: 290f),
             ["ARMORY_EAST_KD63_UNIT"] = new FlightProfileSpec(FlightArchetype.EastKd63Mitl, cruiseAgl: 180f, terminalDiveRange: 2400f, popUpHeight: 190f, sprintTopSpeed: 270f),
             ["ARMORY_EAST_GB1000_UNIT"] = new FlightProfileSpec(FlightArchetype.EastGb1000Penetrator, terminalDiveRange: 2200f, glideSlopeBias: 0.15f),
-            ["ARMORY_EAST_PL16_UNIT"] = new FlightProfileSpec(FlightArchetype.EastPl16BayBvr, loftMinRange: 20000f, loftMaxOffset: 16000f, loftHandoffRange: 13500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1660f),
+            ["ARMORY_EAST_PL16_UNIT"] = new FlightProfileSpec(FlightArchetype.EastPl16BayBvr, loftMinRange: 22000f, loftMaxOffset: 12000f, loftHandoffRange: 14500f, closeRangeEccm: true, dualPulseKick: true, dualPulseRange: 22000f, sprintTopSpeed: 1660f),
             ["ARMORY_EAST_EAST_EW_UNIT"] = new FlightProfileSpec(FlightArchetype.EastEwDecoy, cruiseAgl: 480f, terminalDiveRange: 7500f, weaveAmplitude: 2500f, weaveFrequency: 0.090f),
             ["ARMORY_EAST_CH901_UNIT"] = new FlightProfileSpec(FlightArchetype.EastCh901Loiter, cruiseAgl: 330f, terminalDiveRange: 4400f, weaveAmplitude: 1350f, weaveFrequency: 0.36f, sprintTopSpeed: 190f),
         };
@@ -366,9 +371,9 @@ namespace ArmoryRuntime
             float terminal = Smooth((currentTargetRange - handoffRange) / terminalBand);
             float rampSpan = Math.Max(10000f, threshold * 0.5f);
             float strength = Clamp01((launchRange - threshold) / rampSpan);
-            // Keep loft elevation bounded below ~22-24 deg of current slant range so missiles never stall
-            // or pitch outside ARHSeeker gimbal / datalink tracking cones.
-            float peak = Math.Min(maxOffset, Math.Min(launchRange * 0.36f, currentTargetRange * 0.42f));
+            // Keep loft elevation bounded below ~19 deg of current slant range so high-Mach BVR missiles
+            // never stall, drop datalink lock, or dive below target altitude on terminal handoff.
+            float peak = Math.Min(maxOffset, Math.Min(launchRange * 0.30f, currentTargetRange * 0.34f));
             return peak * strength * fade * terminal;
         }
 
@@ -418,28 +423,51 @@ namespace ArmoryRuntime
             return distance > 1200f ? 2.5f : 0f;
         }
 
-        // ---- Khrizantema Cruise + Roof Pop-Dive (AGM-123 Bellthorn) ----
-        public static float KhrizantemaVerticalOffset(float distance, float cruiseAgl, float terminalRange, float popHeight)
+        // ---- Speed- & Range-Aware ATGM Top-Attack Curve (Marshal, Outrider, Cinder, Jackdaw, Bellthorn, Warpath, Magpie) ----
+        // Scales pop-up height smoothly on close 1.5-5 km helicopter shots and initiates terminal roof dive
+        // with >=2.15 s of flight time remaining so high-speed ATGMs (460-580 m/s) always pitch down cleanly onto roof armor.
+        public static float AtgmTopAttackOffset(float distance, float launchRange, float speed, float cruiseAgl, float terminalRange, float popHeight)
         {
-            if (!Finite(distance) || distance <= 550f) return 0f;
-            if (distance <= terminalRange)
+            if (!Finite(distance)) return 0f;
+            float effSpeed = Finite(speed) && speed > 120f ? speed : 420f;
+            float diveEnd = Math.Max(700f, Math.Min(1150f, effSpeed * 1.95f));
+            if (distance <= diveEnd) return 0f;
+
+            float effRange = Finite(launchRange) && launchRange > 500f ? launchRange : 6000f;
+            float popStart = Math.Max(terminalRange, diveEnd + 650f);
+            float safePop = Math.Min(popHeight, Math.Min(effRange * 0.055f, diveEnd * 0.28f));
+            float safeCruise = Math.Min(cruiseAgl, effRange * 0.042f);
+
+            if (distance <= popStart)
             {
-                // Pop up cleanly for top-attack angle, then dive sharply onto roof inside 550 m
-                float bump = (float)Math.Sin(Math.PI * Clamp01((distance - 550f) / (terminalRange - 550f)));
-                return popHeight * bump;
+                float bump = (float)Math.Sin(Math.PI * Clamp01((distance - diveEnd) / Math.Max(200f, popStart - diveEnd)));
+                return safePop * bump;
             }
-            return cruiseAgl * Smooth((distance - terminalRange) / 1200f) + popHeight * 0.25f * (1f - Smooth((distance - terminalRange) / 1200f));
+            float blend = Smooth((distance - popStart) / 1100f);
+            return safeCruise * blend + safePop * 0.25f * (1f - blend);
         }
 
-        // ---- LMUR Cruise Altitude Envelope (AGM-305 Lodestar) ----
+        // Backward-compatible wrapper for offline flight-math tests
+        public static float KhrizantemaVerticalOffset(float distance, float cruiseAgl, float terminalRange, float popHeight)
+            => AtgmTopAttackOffset(distance, 8000f, 420f, cruiseAgl, terminalRange, popHeight);
+
+        // ---- LMUR / Akeron / Spike-NLOS / CM-502KG / SLAM-ER Cruise Altitude Envelope ----
         public static float LmurCruiseHeight(float age, float horizontalDist, float launchRange, float baseCruiseAgl, float diveRange)
+            => LmurCruiseHeight(age, horizontalDist, launchRange, 260f, baseCruiseAgl, diveRange);
+
+        public static float LmurCruiseHeight(float age, float horizontalDist, float launchRange, float speed, float baseCruiseAgl, float diveRange)
         {
-            if (!Finite(horizontalDist) || horizontalDist <= 420f) return 0f;
-            // Adaptive cruise ceiling: higher on 12-18 km shots, lower on 2-5 km shots
-            float cruise = Math.Max(140f, Math.Min(480f, baseCruiseAgl * (0.65f + 0.55f * Clamp01(launchRange / 14000f))));
-            if (age < 2.0f) return Math.Max(cruise * 0.45f, 80f);
-            if (horizontalDist < diveRange)
-                return cruise * Smooth((horizontalDist - 420f) / Math.Max(200f, diveRange - 420f));
+            float effSpeed = Finite(speed) && speed > 80f ? speed : 260f;
+            float diveEnd = Math.Max(780f, Math.Min(1150f, effSpeed * 3.0f));
+            if (!Finite(horizontalDist) || horizontalDist <= diveEnd) return 0f;
+            // Adaptive cruise ceiling: lower on 2.5-5 km helicopter shots so missile dives cleanly onto the target roof
+            float effRange = Finite(launchRange) && launchRange > 500f ? launchRange : 8000f;
+            float cruise = Math.Max(95f, Math.Min(480f, baseCruiseAgl * (0.55f + 0.65f * Clamp01(effRange / 14000f))));
+            cruise = Math.Min(cruise, effRange * 0.042f);
+            if (age < 1.8f) return Math.Max(cruise * 0.55f, 70f);
+            float effDiveStart = Math.Max(diveRange, diveEnd + 550f);
+            if (horizontalDist < effDiveStart)
+                return cruise * Smooth((horizontalDist - diveEnd) / Math.Max(250f, effDiveStart - diveEnd));
             return cruise;
         }
 

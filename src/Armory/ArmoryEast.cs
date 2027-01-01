@@ -64,7 +64,7 @@ namespace ArmoryRuntime
                 1.05f, 1.10f, 1.10f, 1.18f, -1f, -1f, 65000f, -1f),
             new EastSpec("AURORA", "AAM-62 Aurora", "AAM-62", "AAM62",
                 "Long-range ramjet active-radar interceptor (PL-21 class) carried three per bay. Climbs into thin upper air to sustain high Mach on long-range shots with close-range ECCM.",
-                0.96f, 1.00f, 1.10f, 1.15f, 1650f, -1f, 95000f, -1f),
+                1.32f, 1.32f, 1.28f, 1.20f, 1650f, -1f, 95000f, -1f),
             new EastSpec("WREN", "IRM-S5 Wren", "IRM-S5", "IRMS5",
                 "High-off-boresight short-range infrared dogfight missile (PL-10 class) for internal side bays. Combines off-rail TVC snap-turn agility with strong dual-band IRCCM.",
                 1.22f, 1.25f, 1.08f, 1.05f, -1f, 24f, 12000f, -1f),
@@ -121,7 +121,7 @@ namespace ArmoryRuntime
                 1.08f, 1.06f, 1.08f, 1.14f, -1f, -1f, 55000f, -1f, "AAM2_single"),
             new EastSpec("NIMBUS", "AAM-52 Nimbus", "AAM-52", "AAM52",
                 "Sustained-Mach ramjet long-range active-radar interceptor. Climbs smoothly into a high-altitude cruise corridor before diving onto active lock with ECCM.",
-                0.98f, 1.10f, 1.08f, 1.12f, 1600f, -1f, 90000f, -1f, "AAM4_single"),
+                1.32f, 1.32f, 1.26f, 1.18f, 1600f, -1f, 90000f, -1f, "AAM4_single"),
             new EastSpec("HERON", "AGM-78 Heron", "AGM-78", "AGM78",
                 "Stand-off electro-optical tactical air-to-ground missile (KD-88 class). Glides on a shallow terrain-clearing loft with datalink updates and top-attack terminal dive.",
                 0.96f, 0.98f, 1.08f, 1.30f, -1f, -1f, 42000f, 8f, "AGM_heavy_single"),
@@ -284,7 +284,7 @@ namespace ArmoryRuntime
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
                 if (cm)
                 {
-                    ArmoryCatalog.CruiseAlt.SetValue(cm, 6f);
+                    ArmoryCatalog.CruiseAlt.SetValue(cm, 8.0f);
                     ArmoryCatalog.CruiseTermRange.SetValue(cm, 5500f);
                     var ta = ArmoryCatalog.CruiseTopAttack.GetValue(cm) as TopAttack;
                     if (ta != null)
@@ -335,11 +335,33 @@ namespace ArmoryRuntime
                 {
                     ArmoryCatalog.ArhMaxDatalinkAng.SetValue(arh, 180f);
                     float curTrack = (float)ArmoryCatalog.ArhMaxTrackAng.GetValue(arh);
-                    ArmoryCatalog.ArhMaxTrackAng.SetValue(arh, Mathf.Max(curTrack, 72f));
-                    if (spec.Key == "VEGA" || spec.Key == "CIRRUS" || spec.Key == "TORRENT")
+                    ArmoryCatalog.ArhMaxTrackAng.SetValue(arh, Mathf.Max(curTrack, 75f));
+                    if (spec.Key == "AURORA" || spec.Key == "NIMBUS" || spec.Key == "TEMPEST" || spec.Key == "CIRRUS" || spec.Key == "TORRENT")
+                    {
+                        ArmoryCatalog.ArhHomeOnJam.SetValue(arh, true);
+                        float curPersev = (float)ArmoryCatalog.ArhLockPersev.GetValue(arh);
+                        ArmoryCatalog.ArhLockPersev.SetValue(arh, Mathf.Max(curPersev, 8f));
+                        float wantTerm = (spec.Key == "TEMPEST") ? 36000f : ((spec.Key == "AURORA" || spec.Key == "NIMBUS") ? 32000f : 24000f);
+                        float wantRadar = (spec.Key == "TEMPEST") ? 48000f : ((spec.Key == "AURORA" || spec.Key == "NIMBUS") ? 44000f : 34000f);
+                        float curTerm = (float)ArmoryCatalog.ArhTermRange.GetValue(arh);
+                        ArmoryCatalog.ArhTermRange.SetValue(arh, Mathf.Max(curTerm, wantTerm));
+                        var rpObj = ArmoryCatalog.ArhRadarParams.GetValue(arh);
+                        if (rpObj != null)
+                        {
+                            var fMax = rpObj.GetType().GetField("maxRange");
+                            if (fMax != null && (float)fMax.GetValue(rpObj) < wantRadar)
+                            {
+                                fMax.SetValue(rpObj, wantRadar);
+                                ArmoryCatalog.ArhRadarParams.SetValue(arh, rpObj);
+                            }
+                        }
+                    }
+                    if (spec.Key == "VEGA" || spec.Key == "CIRRUS" || spec.Key == "TORRENT" || spec.Key == "AURORA" || spec.Key == "NIMBUS")
                     {
                         float jt = (float)ArmoryCatalog.ArhJamTol.GetValue(arh);
-                        ArmoryCatalog.ArhJamTol.SetValue(arh, Mathf.Max(jt, spec.Key == "VEGA" ? 0.85f : 0.75f));
+                        ArmoryCatalog.ArhJamTol.SetValue(arh, Mathf.Max(jt, spec.Key == "AURORA" || spec.Key == "NIMBUS" ? 0.92f : (spec.Key == "VEGA" ? 0.85f : 0.82f)));
+                        if (spec.Key == "AURORA" || spec.Key == "NIMBUS")
+                            ArmoryCatalog.MissileGLimit.SetValue(missile, 42f);
                     }
                 }
             }

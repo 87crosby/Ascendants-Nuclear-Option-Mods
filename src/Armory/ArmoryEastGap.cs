@@ -99,7 +99,7 @@ namespace ArmoryRuntime
                 "JL1", "ALBM-1 Monsoon (250kt)", "ALBM-1", "ALBM1",
                 "Strategic nuclear air-launched ballistic missile (JingLei-1 / CH-AS-X-13 class, H-6N nuclear triad). Boosts into a 35-55 km Mach 7+ ballistic arc with 10 reactive SAM-jammer bursts and a 380 m 250 kt nuclear airburst.",
                 "BallisticMissile1_single", 7.20f,
-                1.08f, 1.08f, 1.24f, 1.16f, 2450f, -1f, 220000f, 10.0f, 250000f, -1f,
+                1.08f, 1.08f, 1.24f, 1.16f, 2450f, -1f, 220000f, 10.0f, 250000000f, -1f,
                 false, false, true, heloCompatible: false, bomberOnly: true,
                 new MountSpec("ARMORY_EAST_JL1", "BallisticMissile1_single"),
                 new MountSpec("ARMORY_EAST_JL1_bay2_internal", "BallisticMissile1_internalx2", "(bay)")),
@@ -195,7 +195,7 @@ namespace ArmoryRuntime
                 "BA21", "AGM-121 Jackdaw", "AGM-121", "AGM121",
                 "Extended-range dual-mode mmW radar and SAL helicopter anti-armor missile (Blue Arrow 21 / BA-21 class for Z-10ME / Z-21). Reaches 18 km fire-and-forget with 2 km autonomous salvo re-acquisition and steep roof plunge.",
                 "AGM1_single", 1.92f,
-                1.14f, 1.12f, 1.24f, 1.50f, 490f, -1f, 18000f, 9.2f, 28f, 3900f,
+                1.35f, 1.35f, 1.24f, 1.50f, 490f, -1f, 18000f, 9.2f, 28f, 3900f,
                 false, false, false, heloCompatible: true, bomberOnly: false,
                 new MountSpec("ARMORY_EAST_BA21_x4", "AGM1_quad"),
                 new MountSpec("ARMORY_EAST_BA21_x2", "AGM1_double"),
@@ -244,7 +244,7 @@ namespace ArmoryRuntime
                 "CJ20N", "ALND-20 Greylag-N (200kt)", "ALND-20", "ALND20",
                 "Low-observable strategic nuclear cruise missile (CJ-20N / H-20 stealth nuclear ALCM class). Cruises 190 km at 22 m AGL with suppressed warning signature, 8 reactive SAM-jammer bursts, and an optimal 340 m 200 kt nuclear airburst.",
                 "CruiseMissile20kt_internalx2", 6.10f,
-                1.08f, 1.06f, 1.08f, 1.30f, 290f, -1f, 190000f, -1f, 200000f, -1f,
+                1.08f, 1.06f, 1.08f, 1.30f, 290f, -1f, 190000f, -1f, 200000000f, -1f,
                 true, false, true, heloCompatible: false, bomberOnly: true,
                 new MountSpec("ARMORY_EAST_CJ20N", "AShM1_single"),
                 new MountSpec("ARMORY_EAST_CJ20N_bay2_internal", "CruiseMissile20kt_internalx2", "(bay)")),
@@ -272,7 +272,7 @@ namespace ArmoryRuntime
                 "PL16", "AAM-38 Razor", "AAM-38R", "AAM38",
                 "Next-generation folded-fin high-density stealth-bay BVR missile (PL-16 class for J-20 / J-35 / J-36 6-pack carriage). High loft with a blistering second-pulse Mach 5+ kick inside 22 km, Home-on-Jam, and close-range ECCM.",
                 "AAM4_single", 3.55f,
-                1.10f, 1.12f, 1.32f, 1.24f, 1660f, -1f, 115000f, -1f, -1f, -1f,
+                1.25f, 1.28f, 1.32f, 1.24f, 1660f, -1f, 115000f, -1f, -1f, -1f,
                 false, true, false, heloCompatible: false, bomberOnly: false,
                 new MountSpec("ARMORY_EAST_PL16_bay3_internal", "AAM4_triple_internal", "(bay)"),
                 new MountSpec("ARMORY_EAST_PL16_bay2_internal", "AAM2_double_internal", "(bay)"),
@@ -485,12 +485,14 @@ namespace ArmoryRuntime
                 ArmoryCatalog.MissileTorque.SetValue(missile, light ? 5.2f : 4.8f);
                 ArmoryCatalog.MissileGLimit.SetValue(missile, 24f);
                 ArmoryCatalog.MissileMaxTurn.SetValue(missile, light ? 40f : 36f);
-                ArmoryCatalog.MissileFinArea.SetValue(missile, light ? 0.13f : 0.16f);
-                ArmoryCatalog.TuneMotor(missile, 0, thrust: light ? 6400f : 8200f, burnTime: light ? 4.0f : 4.8f, fuelMass: light ? 11f : 18f, topSpeed: light ? 420f : 450f);
+                ArmoryCatalog.MissileFinArea.SetValue(missile, light ? 0.085f : 0.085f);
+                ArmoryCatalog.TuneMotor(missile, 0, thrust: light ? 6400f : 8200f, burnTime: light ? 4.8f : 7.2f, fuelMass: light ? 12f : 22f, topSpeed: light ? 420f : 450f);
+                if (laser) ArmoryCatalog.SetField(laser, "selfDestructAtSpeed", 45f);
                 var req = info.targetRequirements; req.maxSpeed = 115f; req.lineOfSight = true; info.targetRequirements = req;
             }
             else if (spec.Key == "PL16")
             {
+                ArmoryCatalog.MissileGLimit.SetValue(missile, 38f);
                 var arh = flight.GetComponent<ARHSeeker>();
                 if (arh)
                 {
@@ -532,16 +534,28 @@ namespace ArmoryRuntime
                     ArmoryCatalog.OptSearchAng.SetValue(opt, 65f);
                     ArmoryCatalog.OptMaxSpeed.SetValue(opt, (spec.Key == "YJ19" || spec.Key == "CM400AKG") ? 180f : 120f);
                     ArmoryCatalog.SetField(opt, "selfDestructAtSpeed", (spec.Key == "YJ19" || spec.Key == "CM400AKG") ? 80f : 50f);
-                    if (spec.Key == "CM502KG" || spec.Key == "KD63" || spec.Key == "CH901" || spec.Key == "YJ19" || spec.Key == "CM400AKG" || spec.Key == "YJ9")
+                    if (spec.Key == "CM502KG" || spec.Key == "KD63" || spec.Key == "CH901" || spec.Key == "YJ19" || spec.Key == "CM400AKG" || spec.Key == "YJ9" || spec.Key == "BA21")
                     {
                         var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
                         if (ta != null) ta.Amount = 0f;
+                    }
+                    if (spec.Key == "BA21" || spec.Key == "YJ9")
+                    {
+                        ArmoryCatalog.OptLoft.SetValue(opt, 0.05f);
+                        var jk = ArmoryCatalog.OptJink.GetValue(opt) as JinkEvasion;
+                        if (jk != null) jk.amount = 0f;
+                        if (spec.Key == "BA21") ArmoryCatalog.MissileGLimit.SetValue(missile, 26f);
                     }
                 }
                 if (spec.Key == "CH901")
                 {
                     // 3-minute quiet electric pusher endurance for loitering hunter-killer orbits
                     ArmoryCatalog.TuneMotor(missile, 0, thrust: 3400f, burnTime: 180f, fuelMass: 24f, topSpeed: 205f);
+                }
+                if (spec.Key == "YJ9")
+                {
+                    // Authentic 95 s turbojet anti-ship endurance (reaches 25 km sea-skimming without early burnout)
+                    ArmoryCatalog.TuneMotor(missile, 0, thrust: 6800f, burnTime: 95f, fuelMass: 45f, topSpeed: 290f);
                 }
                 if (spec.Key == "YJ19" || spec.Key == "CM400AKG")
                 {

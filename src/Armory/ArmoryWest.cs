@@ -121,7 +121,7 @@ namespace ArmoryRuntime
                 "GUNSLINGER", "AAM-74 Gunslinger", "AAM-74", "AAM74",
                 "Very-long-range air-launched fleet-defense interceptor (AIM-174B / SM-6 class). Ballistic-style stratospheric loft above 32 km with sustained endgame kick and Home-on-Jam to snipe AWACS and stand-off bombers.",
                 "AAM4_single",
-                1.06f, 1.10f, 1.40f, 1.28f, 1720f, -1f, 135000f, -1f, -1f, -1f,
+                1.38f, 1.38f, 1.40f, 1.28f, 1720f, -1f, 135000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false,
                 new MountSpec("ARMORY_WEST_GUNSLINGER", "AAM4_single"),
                 new MountSpec("ARMORY_WEST_GUNSLINGER_x2", "AAM4_double")),
@@ -164,7 +164,7 @@ namespace ArmoryRuntime
                 "SENTINEL", "ALND-8 Sentinel (150kt)", "ALND-8", "ALND8",
                 "Strategic stealth nuclear cruise missile (AGM-181A LRSO class) for B-21 and B-52 bays. Cruises at 22 m AGL with 8 reactive radar-jammer bursts against interceptors before climbing to a 320 m optimal nuclear airburst.",
                 "CruiseMissile20kt_internalx2",
-                1.06f, 1.04f, 1.06f, 1.25f, 295f, -1f, 180000f, -1f, 150000f, -1f,
+                1.06f, 1.04f, 1.06f, 1.25f, 295f, -1f, 180000f, -1f, 150000000f, -1f,
                 stealthNoWarn: true, homeOnJam: false, nuclearFlag: true,
                 new MountSpec("ARMORY_WEST_SENTINEL_bay2_internal", "CruiseMissile20kt_internalx2", "(bay)")),
 
@@ -192,7 +192,7 @@ namespace ArmoryRuntime
                 "SCRAMJET", "AHM-9 Scramjet", "AHM-9", "AHM9",
                 "Air-breathing hypersonic scramjet cruise missile (HACM class). Climbs rapidly to a 9 km high-altitude Mach 5 cruise corridor above medium SAM ceilings, jinks inside 18 km, and plunges onto high-value bunkers or warships.",
                 "AShM3_single",
-                1.08f, 1.10f, 1.38f, 1.35f, 1580f, -1f, 145000f, 9.5f, -1f, -1f,
+                1.38f, 1.38f, 1.38f, 1.35f, 1580f, -1f, 145000f, 9.5f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false,
                 new MountSpec("ARMORY_WEST_SCRAMJET", "AShM3_single"),
                 new MountSpec("ARMORY_WEST_SCRAMJET_bay4_internal", "AShM3_internalx4_stack", "(bay)")),
@@ -212,7 +212,7 @@ namespace ArmoryRuntime
                 "VALKYRIE", "GPO-N12 Valkyrie (50kt)", "GPO-N12", "GPON12",
                 "Precision-guided nuclear gravity bomb (B61-12 / B61-13 class). Uses an active Tail-Kit Assembly (TKA) for crosswind-compensated glide trim and an optimal 180 m nuclear airburst.",
                 "nuclearBomb1_internal",
-                1.14f, 1.12f, 1.00f, 1.00f, -1f, -1f, 24000f, -1f, 50000f, -1f,
+                1.14f, 1.12f, 1.00f, 1.00f, -1f, -1f, 24000f, -1f, 50000000f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: true,
                 new MountSpec("ARMORY_WEST_VALKYRIE", "nuclearBomb1_external"),
                 new MountSpec("ARMORY_WEST_VALKYRIE_bay1_internal", "nuclearBomb1_internal", "(bay)"),
@@ -391,7 +391,7 @@ namespace ArmoryRuntime
                     ArmoryCatalog.ArhTermRange.SetValue(arh, Mathf.Max(curTerm, wantTerm));
                     var rp = (RadarParams)ArmoryCatalog.ArhRadarParams.GetValue(arh);
                     if (rp.maxRange < wantRadar) { rp.maxRange = wantRadar; ArmoryCatalog.ArhRadarParams.SetValue(arh, rp); }
-                    ArmoryCatalog.MissileGLimit.SetValue(missile, (float)ArmoryCatalog.MissileGLimit.GetValue(missile) * (spec.Key == "GUNSLINGER" ? 1.20f : 1.15f));
+                    ArmoryCatalog.MissileGLimit.SetValue(missile, (float)ArmoryCatalog.MissileGLimit.GetValue(missile) * (spec.Key == "GUNSLINGER" ? 1.48f : 1.15f));
                 }
             }
             if (spec.Key == "SHRIKE")
@@ -417,7 +417,7 @@ namespace ArmoryRuntime
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
                 if (cm)
                 {
-                    ArmoryCatalog.CruiseAlt.SetValue(cm, 6f);
+                    ArmoryCatalog.CruiseAlt.SetValue(cm, 8.0f);
                     ArmoryCatalog.CruiseTermRange.SetValue(cm, 6500f);
                 }
             }
@@ -466,6 +466,22 @@ namespace ArmoryRuntime
                 {
                     ArmoryCatalog.OptDatalink.SetValue(opt, true);
                     ArmoryCatalog.OptTerrain.SetValue(opt, true);
+                }
+            }
+            else if (spec.Key == "SCRAMJET")
+            {
+                ArmoryCatalog.MissileGLimit.SetValue(missile, 28f);
+                var opt = flight.GetComponent<OpticalSeeker>();
+                if (opt)
+                {
+                    ArmoryCatalog.OptDatalink.SetValue(opt, true);
+                    ArmoryCatalog.OptTerrain.SetValue(opt, false);
+                    ArmoryCatalog.OptLoft.SetValue(opt, 0.10f);
+                    ArmoryCatalog.OptMaxSpeed.SetValue(opt, 160f);
+                    ArmoryCatalog.OptSearchRad.SetValue(opt, 35000f);
+                    ArmoryCatalog.SetField(opt, "selfDestructAtSpeed", 80f);
+                    var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
+                    if (ta != null) ta.Amount = 0f;
                 }
             }
 

@@ -311,21 +311,15 @@ namespace ArmoryRuntime
                 if (opt)
                 {
                     ArmoryCatalog.OptDatalink.SetValue(opt, true);
-                    ArmoryCatalog.OptTerrain.SetValue(opt, true);
-                    ArmoryCatalog.OptLoft.SetValue(opt, 0.18f);
+                    ArmoryCatalog.OptTerrain.SetValue(opt, false);
+                    ArmoryCatalog.OptLoft.SetValue(opt, 0.05f);
                     ArmoryCatalog.OptMaxSpeed.SetValue(opt, spec.MaxTargetSpeed);
                     ArmoryCatalog.OptSearchRad.SetValue(opt, 12000f);
                     ArmoryCatalog.OptSearchAng.SetValue(opt, 45f);
                     var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
-                    if (ta != null)
-                    {
-                        ta.Amount = 0.35f;
-                        ta.TooCloseRange = 700f;
-                        ta.probability = 1f;
-                        ArmoryCatalog.SetField(ta, "minRange", 450f);
-                        ArmoryCatalog.SetField(ta, "maxRange", 1800f);
-                        ArmoryCatalog.SetField(ta, "armorSelective", false);
-                    }
+                    if (ta != null) ta.Amount = 0f; // Handled cleanly by unified AtgmTopAttackOffset
+                    var jk = ArmoryCatalog.OptJink.GetValue(opt) as JinkEvasion;
+                    if (jk != null) jk.amount = 0f;
                 }
             }
             else if (spec.MountKey == KeyLodestar)

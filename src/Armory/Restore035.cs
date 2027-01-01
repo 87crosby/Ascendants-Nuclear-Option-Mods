@@ -44,7 +44,52 @@ namespace ArmoryRuntime
             }
             foreach (var gun in empty.Distinct())
                 if (match.TryGetValue(ground(gun), out var effect)) { concrete(gun) = effect; guns++; }
-            log("Game 0.35 values restored: " + seekers + " infrared seekers, " + guns + " guns, " + trucks + " rearming units.");
+
+            // Restore responsive terminal authority on legacy Tu-160 cruise missiles and ARAD-150 Bodkin
+            // (bundle 0.34.6 values had 6 deg/s maxTurnRate & 0.8 ARM loft, causing ridge/terminal overshoots).
+            int tunedCore = 0;
+            foreach (var cmKey in new[] { "TU160_ALCM", "TU160_ALCM_DCY", "TU160_LRCM", "TU160_LRCM_N250", "TU160_LACM", "TU160_TSCM" })
+            {
+                if (!Encyclopedia.Lookup.TryGetValue(cmKey, out var u) || !u || !u.unitPrefab) continue;
+                var m = u.unitPrefab.GetComponent<Missile>();
+                if (!m) continue;
+                if ((float)ArmoryCatalog.MissileGLimit.GetValue(m) > 0f && (float)ArmoryCatalog.MissileGLimit.GetValue(m) < 10f)
+                    ArmoryCatalog.MissileGLimit.SetValue(m, 10f);
+                if ((float)ArmoryCatalog.MissileMaxTurn.GetValue(m) > 0f && (float)ArmoryCatalog.MissileMaxTurn.GetValue(m) < 18f)
+                    ArmoryCatalog.MissileMaxTurn.SetValue(m, 18f);
+                tunedCore++;
+            }
+            if (Encyclopedia.Lookup.TryGetValue("TU160_ARMB", out var bodkinUnit) && bodkinUnit && bodkinUnit.unitPrefab)
+            {
+                var m = bodkinUnit.unitPrefab.GetComponent<Missile>();
+                var arm = bodkinUnit.unitPrefab.GetComponent<ARMSeeker>();
+                if (m)
+                {
+                    ArmoryCatalog.MissileFinArea.SetValue(m, 1.15f);
+                    ArmoryCatalog.MissileTorque.SetValue(m, 1.65f);
+                }
+                if (arm)
+                {
+                    ArmoryCatalog.ArmLoft.SetValue(arm, 0.25f);
+                    ArmoryCatalog.ArmInertialDrift.SetValue(arm, 0.08f);
+                }
+                tunedCore++;
+            }
+            foreach (var rvKey in new[] { "TU160_MIRV_SUB", "TU160_MIRV_SUB_N1" })
+            {
+                if (!Encyclopedia.Lookup.TryGetValue(rvKey, out var rvUnit) || !rvUnit || !rvUnit.unitPrefab) continue;
+                var m = rvUnit.unitPrefab.GetComponent<Missile>();
+                var opt = rvUnit.unitPrefab.GetComponent<OpticalSeeker>();
+                if (m) ArmoryCatalog.MissileFinArea.SetValue(m, 0.24f);
+                if (opt)
+                {
+                    ArmoryCatalog.OptLoft.SetValue(opt, 0.08f);
+                    ArmoryCatalog.SetField(opt, "guidanceDelay", 0.6f);
+                }
+                tunedCore++;
+            }
+
+            log("Game 0.35 values restored: " + seekers + " infrared seekers, " + guns + " guns, " + trucks + " rearming units, " + tunedCore + " core Tu-160 missiles tuned.");
             if (seekers != FlareRejection.Count) log("WARNING: " + (FlareRejection.Count - seekers) + " infrared seekers were not found.");
         }
     }

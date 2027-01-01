@@ -93,7 +93,7 @@ namespace ArmoryRuntime
                 "METEOR", "AAM-55 Halberd", "AAM-55", "AAM55",
                 "Throttleable ducted-ramjet beyond-visual-range active-radar missile (MBDA Meteor class). Sustains Mach 4+ ramjet energy all the way to impact and throttles up inside 22 km for an unrivaled No-Escape Zone, with two-way datalink, Home-on-Jam, and ECCM.",
                 "AAM4_single", 3.67f,
-                1.08f, 1.12f, 1.26f, 1.25f, 1540f, -1f, 115000f, -1f, -1f, -1f,
+                1.38f, 1.38f, 1.26f, 1.25f, 1540f, -1f, 115000f, -1f, -1f, -1f,
                 stealthNoWarn: false, homeOnJam: true, nuclearFlag: false, heloCompatible: false,
                 new MountSpec("ARMORY_EURO_METEOR", "AAM2_single"),
                 new MountSpec("ARMORY_EURO_METEOR_x2", "AAM2_double"),
@@ -149,7 +149,7 @@ namespace ArmoryRuntime
                 "BRIMSTONE", "AGM-58 Cinder", "AGM-58", "AGM58",
                 "Supersonic multi-mode mmW/SAL anti-armor salvo missile (MBDA Brimstone 3 class). Tracks fast-moving vehicles and patrol craft, climbs into a roof-piercing top-attack plunge, and autonomously re-acquires adjacent armor if its primary target dies.",
                 "AGM1_single", 1.80f,
-                1.14f, 1.12f, 1.22f, 1.25f, 580f, -1f, 24000f, 9.0f, -1f, 3600f,
+                1.38f, 1.38f, 1.22f, 1.25f, 580f, -1f, 24000f, 9.0f, 18f, 3600f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: false, heloCompatible: true,
                 new MountSpec("ARMORY_EURO_BRIMSTONE", "AGM1_single"),
                 new MountSpec("ARMORY_EURO_BRIMSTONE_x2", "AGM1_double"),
@@ -229,7 +229,7 @@ namespace ArmoryRuntime
                 "ASMPA", "ALND-9 Valiant (300kt)", "ALND-9", "ALND9",
                 "Supersonic liquid-ramjet pre-strategic nuclear stand-off missile (MBDA ASMPA-R class). Screams across 175 km at Mach 3.2+ (1,050 m/s) with 6 reactive SAM-jammer bursts before executing a precision 340 m 300 kt nuclear airburst.",
                 "CruiseMissile20kt_internalx2", 5.20f,
-                1.08f, 1.08f, 1.65f, 1.25f, 1050f, -1f, 175000f, -1f, 300000f, -1f,
+                1.08f, 1.08f, 1.65f, 1.25f, 1050f, -1f, 175000f, -1f, 300000000f, -1f,
                 stealthNoWarn: false, homeOnJam: false, nuclearFlag: true, heloCompatible: false,
                 new MountSpec("ARMORY_EURO_ASMPA", "AShM3_single"),
                 new MountSpec("ARMORY_EURO_ASMPA_bay2_internal", "CruiseMissile20kt_internalx2", "(bay)")),
@@ -477,7 +477,7 @@ namespace ArmoryRuntime
                     ArmoryCatalog.ArhTermRange.SetValue(arh, Mathf.Max(curTerm, wantTerm));
                     var rp = (RadarParams)ArmoryCatalog.ArhRadarParams.GetValue(arh);
                     if (rp.maxRange < wantRadar) { rp.maxRange = wantRadar; ArmoryCatalog.ArhRadarParams.SetValue(arh, rp); }
-                    ArmoryCatalog.MissileGLimit.SetValue(missile, (float)ArmoryCatalog.MissileGLimit.GetValue(missile) * (spec.Key == "MICA_RF" ? 1.25f : 1.20f));
+                    ArmoryCatalog.MissileGLimit.SetValue(missile, (float)ArmoryCatalog.MissileGLimit.GetValue(missile) * (spec.Key == "METEOR" ? 1.48f : (spec.Key == "MICA_RF" ? 1.25f : 1.20f)));
                 }
             }
 
@@ -516,27 +516,34 @@ namespace ArmoryRuntime
             else if (spec.Key == "EXOCET")
             {
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
-                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 3.5f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 5500f); }
+                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 7.5f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 5500f); }
             }
             else if (spec.Key == "NSM")
             {
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
-                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 5f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 7500f); }
+                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 8.0f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 7500f); }
             }
             else if (spec.Key == "RBS15")
             {
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
-                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 6f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 7800f); }
+                if (cm) { ArmoryCatalog.CruiseAlt.SetValue(cm, 8.0f); ArmoryCatalog.CruiseTermRange.SetValue(cm, 7800f); }
             }
             else if (spec.Key == "BRIMSTONE")
             {
+                ArmoryCatalog.MissileGLimit.SetValue(missile, 26f);
                 var opt = flight.GetComponent<OpticalSeeker>();
                 if (opt)
                 {
                     ArmoryCatalog.OptDatalink.SetValue(opt, true);
                     ArmoryCatalog.OptTerrain.SetValue(opt, false);
+                    ArmoryCatalog.OptLoft.SetValue(opt, 0.05f);
                     ArmoryCatalog.OptSearchRad.SetValue(opt, 18000f);
                     ArmoryCatalog.OptMaxSpeed.SetValue(opt, 120f);
+                    ArmoryCatalog.SetField(opt, "selfDestructAtSpeed", 50f);
+                    var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
+                    if (ta != null) ta.Amount = 0f;
+                    var jk = ArmoryCatalog.OptJink.GetValue(opt) as JinkEvasion;
+                    if (jk != null) jk.amount = 0f;
                 }
             }
             else if (spec.Key == "SPEAR3")
@@ -570,8 +577,11 @@ namespace ArmoryRuntime
                     ArmoryCatalog.OptSearchRad.SetValue(opt, 20000f);
                     ArmoryCatalog.OptSearchAng.SetValue(opt, 65f);
                     ArmoryCatalog.OptMaxSpeed.SetValue(opt, 120f);
+                    ArmoryCatalog.SetField(opt, "selfDestructAtSpeed", 50f);
                     var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
                     if (ta != null) ta.Amount = 0f; // Custom MITL + top-attack profile handles dive directly
+                    var jk = ArmoryCatalog.OptJink.GetValue(opt) as JinkEvasion;
+                    if (jk != null) jk.amount = 0f;
                 }
             }
 

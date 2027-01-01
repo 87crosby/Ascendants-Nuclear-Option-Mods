@@ -203,5 +203,96 @@ namespace ArmoryRuntime
             var f = AccessTools.Field(target.GetType(), fieldName);
             if (f != null) f.SetValue(target, value);
         }
+
+        // Nuclear Option's Missile.UserCode_RpcDetonate skips DamageEffects.BlastFrag whenever
+        // blastYield > 200 kg TNT, relying solely on Shockwave components inside warhead.*Effect.
+        // Ensure every Armory heavy-HE (>200 kg) and nuclear weapon carries authentic Shockwave effects!
+        internal static void AuditAndFixHeavyWarheads(Encyclopedia book, Action<string> log)
+        {
+            if (book == null || Encyclopedia.Lookup == null || Encyclopedia.WeaponLookup == null) return;
+            var fWarhead = AccessTools.Field(typeof(Missile), "warhead");
+            if (fWarhead == null) return;
+
+            Missile FindRefMissile(string mountKey)
+            {
+                if (Encyclopedia.WeaponLookup.TryGetValue(mountKey, out var wm) && wm && wm.info && wm.info.weaponPrefab)
+                    return wm.info.weaponPrefab.GetComponent<Missile>();
+                return null;
+            }
+
+            var refHe = FindRefMissile("bomb_penetrator1_mount") ?? FindRefMissile("CruiseMissile1_internal");
+            var refNuke20 = FindRefMissile("CruiseMissile20kt_internalx2");
+            Missile refNuke250 = null;
+            if (Encyclopedia.Lookup.TryGetValue("nuclearBomb1_strategic", out var nb250) && nb250 && nb250.unitPrefab)
+                refNuke250 = nb250.unitPrefab.GetComponent<Missile>();
+            if (!refNuke250) refNuke250 = refNuke20;
+
+            bool HasShockwave(GameObject go) => go != null && go.GetComponentInChildren<Shockwave>(true) != null;
+            string[] effectFields = { "airEffect", "armorEffect", "terrainEffect", "waterSurfaceEffect", "underwaterEffect", "fizzleEffect" };
+
+            int fixedHe = 0, fixedNuke = 0;
+            foreach (var kv in Encyclopedia.Lookup)
+            {
+                if (!(kv.Value is MissileDefinition md) || !md.unitPrefab) continue;
+                string k = kv.Key;
+                if (!k.StartsWith("ARMORY_", StringComparison.Ordinal) &&
+                    !k.StartsWith("TU160_", StringComparison.Ordinal) &&
+                    !k.StartsWith("J35_", StringComparison.Ordinal))
+                    continue;
+                var m = md.unitPrefab.GetComponent<Missile>();
+                if (!m) continue;
+                float blast = (float)MissileBlast.GetValue(m);
+                if (blast <= 200f) continue;
+
+                var wh = fWarhead.GetValue(m);
+                if (wh == null) continue;
+                var wt = wh.GetType();
+                var wi = m.GetWeaponInfo();
+                bool isNuke = (wi != null && wi.nuclear) || blast >= 500000f;
+
+                if (isNuke)
+                {
+                    var srcM = (blast >= 100000000f && refNuke250 != null) ? refNuke250 : refNuke20;
+                    if (!srcM) continue;
+                    var srcWh = fWarhead.GetValue(srcM);
+                    if (srcWh == null) continue;
+                    var airE = wt.GetField("airEffect", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(wh) as GameObject;
+                    var terE = wt.GetField("terrainEffect", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(wh) as GameObject;
+                    bool wantUpgrade = !HasShockwave(airE) || !HasShockwave(terE) ||
+                        (blast >= 100000000f && airE != null && airE.name.IndexOf("250kt", StringComparison.OrdinalIgnoreCase) < 0) ||
+                        (blast >= 20000000f && airE != null && airE.name.IndexOf("1kt", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (wantUpgrade)
+                    {
+                        foreach (var fn in effectFields)
+                        {
+                            var ef = AccessTools.Field(wt, fn);
+                            if (ef != null) ef.SetValue(wh, ef.GetValue(srcWh));
+                        }
+                        fixedNuke++;
+                    }
+                }
+                else if (refHe != null)
+                {
+                    var airE = AccessTools.Field(wt, "airEffect")?.GetValue(wh) as GameObject;
+                    var armE = AccessTools.Field(wt, "armorEffect")?.GetValue(wh) as GameObject;
+                    var terE = AccessTools.Field(wt, "terrainEffect")?.GetValue(wh) as GameObject;
+                    if (!HasShockwave(airE) || !HasShockwave(armE) || !HasShockwave(terE))
+                    {
+                        var srcWh = fWarhead.GetValue(refHe);
+                        if (srcWh != null)
+                        {
+                            foreach (var fn in effectFields)
+                            {
+                                var ef = AccessTools.Field(wt, fn);
+                                if (ef != null) ef.SetValue(wh, ef.GetValue(srcWh));
+                            }
+                            fixedHe++;
+                        }
+                    }
+                }
+            }
+            if (fixedHe > 0 || fixedNuke > 0)
+                log?.Invoke($"[Armory Warheads] Upgraded Shockwave effects on {fixedHe} heavy-HE and {fixedNuke} nuclear weapons.");
+        }
     }
 }

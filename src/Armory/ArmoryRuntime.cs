@@ -20,7 +20,7 @@ namespace ArmoryRuntime
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class ArmoryPlugin : BaseUnityPlugin
     {
-        public const string Guid = "local.armory", Version = "2.7.0";
+        public const string Guid = "local.armory", Version = "2.7.1";
         internal static ManualLogSource Log;
         static ArmoryPlugin instance;
         static bool applied;
@@ -103,6 +103,7 @@ namespace ArmoryRuntime
                     ArmoryEuro.Install(catalog);
                     ArmoryWestGap.Install(catalog);
                     ArmoryEastGap.Install(catalog);
+                    ArmoryCatalog.AuditAndFixHeavyWarheads(book, catalog.Log);
                     ArmoryCatalogCleanup.Apply(book, instance.harmony, catalog.Log);
                 }
                 else

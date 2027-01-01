@@ -110,7 +110,7 @@ namespace ArmoryRuntime
                 "HELLFIRE_L", "AGM-53 Outrider", "AGM-53", "AGM53",
                 "Fire-and-forget millimeter-wave radar anti-armor missile (AGM-114L Longbow Hellfire class). Holds lock through smoke and clutter, pops into a 210 m roof plunge, and autonomously re-acquires adjacent armor if its target dies.",
                 "AGM1_single", 1.76f,
-                1.14f, 1.12f, 1.16f, 1.20f, 460f, -1f, 10500f, 9.0f, 18f, 3600f,
+                1.35f, 1.35f, 1.16f, 1.20f, 460f, -1f, 10500f, 9.0f, 18f, 3600f,
                 false, false, false, heloCompatible: true, fixedWingCompatible: true,
                 new MountSpec("ARMORY_WEST_HELLFIRE_L_x4", "AGM1_quad"),
                 new MountSpec("ARMORY_WEST_HELLFIRE_L_x2", "AGM1_double"),
@@ -120,7 +120,7 @@ namespace ArmoryRuntime
                 "JAGM_MR", "AGM-56 Marshal", "AGM-56", "AGM56",
                 "Extended-range tri-mode (mmW/SAL/IIR) air-to-ground missile (AGM-179 JAGM-MR class). Dual-thrust motor reaches 16 km with moving-armor and fast-boat tracking, 2.2 km autonomous salvo re-acquisition, and steep roof-piercing dive.",
                 "AGM1_single", 1.85f,
-                1.14f, 1.12f, 1.24f, 1.45f, 480f, -1f, 16000f, 9.2f, 26f, 3900f,
+                1.35f, 1.35f, 1.24f, 1.45f, 480f, -1f, 16000f, 9.2f, 26f, 3900f,
                 false, false, false, heloCompatible: true, fixedWingCompatible: true,
                 new MountSpec("ARMORY_WEST_JAGM_MR_x4", "AGM1_quad"),
                 new MountSpec("ARMORY_WEST_JAGM_MR_x2", "AGM1_double"),
@@ -313,7 +313,7 @@ namespace ArmoryRuntime
                 "AFLRW", "AAM-90 Horizon", "AAM-90", "AAM90",
                 "Extreme-range two-stage air-to-air HVAA killer (USAF AFLRW 1,000 nm class). Climbs above 35 km at Mach 5.5+ with upper-atmosphere sustain, second-pulse endgame kick inside 30 km, Home-on-Jam, and ECCM across 190 km.",
                 "AAM4_single", 5.40f,
-                1.08f, 1.10f, 1.52f, 1.42f, 1850f, -1f, 190000f, -1f, -1f, -1f,
+                1.45f, 1.45f, 1.52f, 1.42f, 1850f, -1f, 190000f, -1f, -1f, -1f,
                 false, true, false, heloCompatible: false, fixedWingCompatible: true,
                 new MountSpec("ARMORY_WEST_AFLRW", "AAM4_single"),
                 new MountSpec("ARMORY_WEST_AFLRW_x2", "AAM4_double"),
@@ -345,7 +345,7 @@ namespace ArmoryRuntime
                 "B83", "GPO-N20 Megaton (1.2MT)", "GPO-N20", "GPON20",
                 "High-yield strategic thermonuclear gravity bomb (B83-1 1.2 MT class). Delivers strategic megaton-class blast yield at an optimal 450 m thermonuclear airburst with precision terminal glide trim.",
                 "nuclearBomb1_internal", 3.67f,
-                1.10f, 1.08f, 1.00f, 1.00f, -1f, -1f, 24000f, -1f, 500000f, -1f,
+                1.10f, 1.08f, 1.00f, 1.00f, -1f, -1f, 24000f, -1f, 1200000000f, -1f,
                 false, false, true, heloCompatible: false, fixedWingCompatible: true,
                 new MountSpec("ARMORY_WEST_B83", "nuclearBomb1_external"),
                 new MountSpec("ARMORY_WEST_B83_bay1_internal", "nuclearBomb1_internal", "(bay)"),
@@ -543,10 +543,10 @@ namespace ArmoryRuntime
                 if (laser)
                 {
                     ArmoryCatalog.LaserMaxAngle.SetValue(laser, 72f);
-                    ArmoryCatalog.LaserError.SetValue(laser, 0.002f);
+                    ArmoryCatalog.LaserError.SetValue(laser, spec.Key == "PAVEWAY" ? 0.0005f : 0.002f);
                     ArmoryCatalog.LaserDelay.SetValue(laser, spec.Key == "PAVEWAY" ? 0.35f : 0.12f);
                     ArmoryCatalog.LaserMaxSpeed.SetValue(laser, spec.Key == "APKWS" ? 360f : 120f);
-                    ArmoryCatalog.SetField(laser, "selfDestructAtSpeed", spec.Key == "PAVEWAY" ? 45f : 55f);
+                    ArmoryCatalog.SetField(laser, "selfDestructAtSpeed", spec.Key == "PAVEWAY" ? 45f : 45f);
                 }
                 if (spec.Key == "HELLFIRE_R")
                 {
@@ -554,8 +554,8 @@ namespace ArmoryRuntime
                     ArmoryCatalog.MissileTorque.SetValue(missile, 4.8f);
                     ArmoryCatalog.MissileGLimit.SetValue(missile, 24f);
                     ArmoryCatalog.MissileMaxTurn.SetValue(missile, 36f);
-                    ArmoryCatalog.MissileFinArea.SetValue(missile, 0.16f);
-                    ArmoryCatalog.TuneMotor(missile, 0, thrust: 8400f, burnTime: 4.8f, fuelMass: 18f, topSpeed: 460f);
+                    ArmoryCatalog.MissileFinArea.SetValue(missile, 0.085f);
+                    ArmoryCatalog.TuneMotor(missile, 0, thrust: 8400f, burnTime: 7.4f, fuelMass: 22f, topSpeed: 460f);
                     var req = info.targetRequirements; req.maxSpeed = 120f; req.lineOfSight = true; info.targetRequirements = req;
                 }
                 else if (spec.Key == "APKWS")
@@ -583,6 +583,7 @@ namespace ArmoryRuntime
             }
             else if (spec.Key == "PEREGRINE" || spec.Key == "AFLRW")
             {
+                if (spec.Key == "AFLRW") ArmoryCatalog.MissileGLimit.SetValue(missile, 45f);
                 var arh = flight.GetComponent<ARHSeeker>();
                 if (arh)
                 {
@@ -618,7 +619,7 @@ namespace ArmoryRuntime
                 var cm = flight.GetComponent<OpticalSeekerCruiseMissile>();
                 if (cm)
                 {
-                    float alt = spec.Key == "HARPOON" ? 4.5f : (spec.Key == "BARRACUDA" ? 35f : 45f);
+                    float alt = spec.Key == "HARPOON" ? 8.0f : (spec.Key == "BARRACUDA" ? 35f : 45f);
                     ArmoryCatalog.CruiseAlt.SetValue(cm, alt);
                     ArmoryCatalog.CruiseTermRange.SetValue(cm, spec.Key == "HARPOON" ? 7500f : 6500f);
                 }
@@ -644,10 +645,17 @@ namespace ArmoryRuntime
                     ArmoryCatalog.OptSearchAng.SetValue(opt, 65f);
                     ArmoryCatalog.OptMaxSpeed.SetValue(opt, spec.Key == "MAKO" ? 180f : 120f);
                     ArmoryCatalog.SetField(opt, "selfDestructAtSpeed", spec.Key == "MAKO" ? 80f : 50f);
-                    if (spec.Key == "SPIKE_NLOS" || spec.Key == "ALTIUS" || spec.Key == "SLAM_ER" || spec.Key == "MAKO")
+                    if (spec.Key == "SPIKE_NLOS" || spec.Key == "ALTIUS" || spec.Key == "SLAM_ER" || spec.Key == "MAKO" || spec.Key == "HELLFIRE_L" || spec.Key == "JAGM_MR")
                     {
                         var ta = ArmoryCatalog.OptTopAttack.GetValue(opt) as TopAttack;
                         if (ta != null) ta.Amount = 0f;
+                    }
+                    if (spec.Key == "HELLFIRE_L" || spec.Key == "JAGM_MR")
+                    {
+                        ArmoryCatalog.OptLoft.SetValue(opt, 0.05f);
+                        var jk = ArmoryCatalog.OptJink.GetValue(opt) as JinkEvasion;
+                        if (jk != null) jk.amount = 0f;
+                        ArmoryCatalog.MissileGLimit.SetValue(missile, 26f);
                     }
                 }
                 if (spec.Key == "ALTIUS")
