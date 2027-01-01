@@ -125,7 +125,7 @@ namespace Ka52
             if(press.Collect() || (nextUpdate>0 && press.Ready)) faces.enabled=true;
             ApplyBrightness(displays ? displays.InstrumentBrightness : 1f);
             if(Time.unscaledTime<nextUpdate || !press.Ready) return;
-            nextUpdate=Time.unscaledTime+.066f;
+            nextUpdate=Time.unscaledTime+.03f;
             for(int i=0;i<values.Length;i++) values[i]=Reading(i);
             var state=aircraft.gearState;
             var gear=state==LandingGear.GearState.LockedExtended?"DOWN":state==LandingGear.GearState.LockedRetracted?"UP":

@@ -16,7 +16,7 @@ namespace F35A
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.f35a", "F-35A Lightning II", "0.2.3")]
+    [BepInPlugin("local.f35a", "F-35A Lightning II", "0.2.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

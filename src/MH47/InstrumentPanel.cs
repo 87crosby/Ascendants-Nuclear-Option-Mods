@@ -416,7 +416,7 @@ namespace MH47
     {
         None, Pfd, Hover, Nav, Stores, Cam, Tgt, Eng, Systems, Rotors, Ctrl,      // page keys, order of Displays.Page
         RangeUp, RangeDown, Zoom, Reset,
-        Arm, NavLights, Radar, Hold, Counter, Dimmer, Brighter, WeaponPrev, WeaponNext, Ignition,
+        NavLights, Radar, Hold, Counter, Dimmer, Brighter, WeaponPrev, WeaponNext, Ignition,
         Station0, Station1, Station2, Station3, Station4, Station5, Station6, Station7, Station8, Station9, Station10, Station11
     }
 }

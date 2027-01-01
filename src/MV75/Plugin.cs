@@ -15,7 +15,7 @@ namespace MV75
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.mv75", "MV-75 Cheyenne II", "0.1.5")]
+    [BepInPlugin("local.mv75", "MV-75 Cheyenne II", "0.1.6")]
     public sealed class Plugin : BaseUnityPlugin
     {
         const int PrefabHash=0x4D563735;                            // "MV75"

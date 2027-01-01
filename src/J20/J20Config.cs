@@ -9,7 +9,7 @@ namespace J20Runtime
         public const string PluginGuid = "j20.runtime";
         public const string PluginName = "J20.Runtime";
         /// <summary>J-20 initial runtime companion.</summary>
-        public const string PluginVersion = "0.2.0";
+        public const string PluginVersion = "0.2.1";
         public const string HarmonyId = "j20.runtime";
         public const string DefinitionKey = J20Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>

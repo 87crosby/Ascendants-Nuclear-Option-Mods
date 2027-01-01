@@ -28,8 +28,8 @@ namespace Z11
         Material leftMat, rightMat;
         readonly byte[] zones = new byte[10];
         int feedWidth, feedHeight;
-        float next;
-        bool turn;
+        readonly float[] due = new float[2];
+        float checkAt;
         MeshRenderer video;
         Material videoMat;
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
@@ -62,8 +62,9 @@ namespace Z11
                 return;
             }
             flight?.Collect(); centre?.Collect();
-            if (Time.unscaledTime < next || flight != null && !(turn ? centre : flight).Ready) return;
-            next = Time.unscaledTime + .033f;
+            float now = Time.unscaledTime;
+            bool one = now >= due[0] && (flight == null || flight.Ready), two = now >= due[1] && (centre == null || centre.Ready);
+            if (!one && !two) return;
             if (condition == null)
             {
                 var parts = aircraft.GetAllParts();
@@ -76,15 +77,18 @@ namespace Z11
                 if (right) rightMat = CabinScreens.Material(right, rightTex = centre.Sheet("Z11_Centre"), .74f);
                 foreach (var r in rightRepeats) if (r) r.sharedMaterial = rightMat;
             }
-            condition.Read();
-            Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
-            Letters.Light(lettering, LeftOnline);
+            if (now >= checkAt)
+            {
+                checkAt = now + .03f;
+                condition.Read();
+                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                Letters.Light(lettering, LeftOnline);
+            }
             if (right) SyncVideo(); else HideVideo();
-            // One screen per tick, each about fifteen times a second. The values
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn = !turn;
-            var texture = turn ? leftTex : rightTex;
-            if (texture) (turn ? flight : centre).Start(texture, Page(turn));
+            if (one && leftTex) { due[0] = now + .015f; flight.Start(leftTex, Page(true)); }
+            if (two && rightTex) { due[1] = now + .03f; centre.Start(rightTex, Page(false)); }
         }
 
         Action<InstrumentPanel> Page(bool primary)

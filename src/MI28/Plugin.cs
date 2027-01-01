@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace Mi28
 {
-    [BepInPlugin("local.mi28.aircraft", "Mi-28N", "0.3.1")]
+    [BepInPlugin("local.mi28.aircraft", "Mi-28N", "0.3.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -159,7 +159,7 @@ namespace Mi28
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("MI28 0.3.1 registered. Five-blade main rotor, cross tail rotor and tandem cockpit.");
+                Instance.Logger.LogInfo("MI28 0.3.2 registered. Five-blade main rotor, cross tail rotor and tandem cockpit.");
             }
             catch (Exception ex)
             {

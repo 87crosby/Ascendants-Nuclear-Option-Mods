@@ -15,7 +15,8 @@ namespace MV75
         // lower front, so neither ball nor skin stands in the picture. The view aft is taken from under the belly, ahead of nothing but the turret.
         static readonly Vector3 Turret=new Vector3(0,-.79f,Rig.Datum+.02f),Fore=new Vector3(0,-1.6f,5.5f),Aft=new Vector3(0,-.72f,-7.5f);   // target views: below the nose and below the tail, clear of the hull
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
-        const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
+        const float FeedBeat=.015f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
+        static float OwnBeat=>Time.smoothDeltaTime<.019f?.015f:.03f; // with every frame while the game runs smoothly, else every second one
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
         public TargetCam optics;
         public UnitPart nose;

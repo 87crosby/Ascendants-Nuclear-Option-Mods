@@ -33,28 +33,30 @@ namespace Ka52
         public Material lettering;
         Aircraft aircraft;
         CockpitCondition condition;
-        PagePress press;
+        PagePress[] press;                  // one for each display: all of them can be drawn at the same time
         Renderer[] faces;
         Texture2D[] screens;
         Material[] materials;
         int[] pages;
         readonly float[] drawn=new float[4];
-        readonly byte[] zones=new byte[10];
-        readonly string[] alerts=new string[3];
-        readonly bool[] severe=new bool[3];
+        // Values behind a page belong to its display until the drawing is collected.
+        readonly byte[][] zones=Four<byte>(10);
+        readonly string[][] alerts=Four<string>(3);
+        readonly bool[][] severe=Four<bool>(3);
+        static T[][] Four<T>(int n)=>new[]{new T[n],new T[n],new T[n],new T[n]};
         static readonly Action<InstrumentPanel> Dark=p=>p.Blank();
         static readonly string[] Names=InstrumentPanel.Keys;
         // Seconds a page may wait for its next drawing, attitude first.
-        static readonly float[] Patience={.066f,.1f,.15f,.1f,.25f,.25f,.15f};
+        static readonly float[] Patience={.015f,.03f,.05f,.03f,.1f,.1f,.05f};
         // A selected target appears on the second display, beside the attitude. A page key there takes the display back.
         const int TargetSlot=1,TargetPage=6;
         readonly TargetWindow target=new TargetWindow();
-        int feedWidth,feedHeight,job=-1;
+        int feedWidth,feedHeight;
         bool dismissed,framed,ordered;
         bool Watching=>feedWidth>0 && !dismissed;
         int Shown(int slot)=>slot==TargetSlot && Watching?TargetPage:pages[slot];
-        int urgent=-1;
-        float next;
+        readonly bool[] urgent=new bool[4];
+        float checkAt;
         public bool LeftOnline => condition != null && condition.LeftOnline;
         public bool RightOnline => condition != null && condition.RightOnline;
         public string Annunciation { get; private set; } = "";
@@ -79,42 +81,37 @@ namespace Ka52
                 condition=new CockpitCondition(aircraft,parts,shafts);
                 faces=new[]{outerLeft,left,right,outerRight};
                 screens=new Texture2D[4]; materials=new Material[4]; pages=new[]{0,1,2,3};
-                press=new PagePress(new InstrumentPanel(W,H));
+                press=new PagePress[4];
                 for(int i=0;i<4;i++)
                 {
-                    screens[i]=press.Sheet("Ka52_MFD_"+(i+1));
+                    press[i]=new PagePress(new InstrumentPanel(W,H));
+                    screens[i]=press[i].Sheet("Ka52_MFD_"+(i+1));
                     materials[i]=CabinScreens.Material(faces[i],screens[i],.74f);
                     Light(materials[i]);
                 }
                 gameObject.AddComponent<DisplayControls>().owner=this;
             }
             ReadKeys();
-            if(press.Collect() && job==TargetSlot) framed=ordered;
+            for(int i=0;i<4;i++)if(press[i].Collect() && i==TargetSlot) framed=ordered;
             Watch();
-            if(!press.Ready || (Time.unscaledTime<next && urgent<0)) return;
-            next=Time.unscaledTime+.016f;
             Sample();
-            // One display per tick. A pressed or selected one goes first, then
-            // whichever is furthest past the wait its page allows.
-            int slot=urgent;
-            urgent=-1;
-            if(slot<0)
+            float now=Time.unscaledTime;
+            if(now>=checkAt)
             {
-                float worst=1;
-                for(int i=0;i<4;i++)
-                {
-                    float late=(Time.unscaledTime-drawn[i])/(Powered(i)?Patience[Shown(i)]:.5f);
-                    if(late>=worst) { worst=late; slot=i; }
-                }
-                if(slot<0) return;
+                checkAt=now+.03f;
+                condition.Read();
+                Annunciation=condition.Count==0 ? "" : condition.Legend(0);
+                Letters.Light(lettering,LeftOnline);
             }
-            condition.Read();
-            Annunciation=condition.Count==0 ? "" : condition.Legend(0);
-            Letters.Light(lettering,LeftOnline);
-            drawn[slot]=Time.unscaledTime;
-            job=slot;
-            if(slot==TargetSlot) ordered=Powered(slot) && Watching;
-            press.Start(screens[slot],Powered(slot)?Page(slot):Dark);
+            // Every display whose page has waited long enough starts now. A pressed or selected one does not wait.
+            for(int i=0;i<4;i++)
+            {
+                if(!press[i].Ready || !urgent[i] && now-drawn[i]<(Powered(i)?Patience[Shown(i)]:.5f)) continue;
+                urgent[i]=false;
+                drawn[i]=now;
+                if(i==TargetSlot) ordered=Powered(i) && Watching;
+                press[i].Start(screens[i],Powered(i)?Page(i):Dark);
+            }
         }
 
         // The game's own picture of the selected target, laid into the page once its frame is drawn.
@@ -139,11 +136,13 @@ namespace Ka52
             if(m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor",Color.white*(.74f*b*b));
         }
         bool Powered(int slot) => slot<2 ? LeftOnline : RightOnline;
-        void Hurry(int slot) => urgent=slot;
+        void Hurry(int slot) => urgent[slot]=true;
 
         const int Samples=61;
-        readonly Vector2[] trend=new Vector2[Samples],shownTrend=new Vector2[Samples];
-        readonly float[] stamps=new float[Samples],shownStamps=new float[Samples];
+        readonly Vector2[] trend=new Vector2[Samples];
+        readonly Vector2[][] shownTrend=Four<Vector2>(Samples);
+        readonly float[] stamps=new float[Samples];
+        readonly float[][] shownStamps=Four<float>(Samples);
         int head=-1;
         float lastSample;
         void Sample()
@@ -161,7 +160,7 @@ namespace Ka52
             var gear=aircraft.gearState;
             var s=new MfdState
             {
-                a=new Readings { zones=zones, camW=feedWidth, camH=feedHeight, tail=0 },
+                a=new Readings { zones=zones[slot], camW=feedWidth, camH=feedHeight, tail=0 },
                 page=Shown(slot),landing=target.Landing,slot=slot,head=head,now=Time.time,
                 right=over.x,forward=over.z,speedOverGround=new Vector2(over.x,over.z).magnitude*3.6f,
                 track=Mathf.Repeat(Mathf.Atan2(velocity.x,velocity.z)*Mathf.Rad2Deg,360f),
@@ -171,7 +170,7 @@ namespace Ka52
                 dimming=Time.unscaledTime<flashUntil && last%8>=6,
                 pressed=last/8==slot && last>=0 && Time.unscaledTime<flashUntil?last%8:-1,
                 hot=hot>=0 && hot/8==slot?hot%8:-1,
-                alerts=alerts,severe=severe,alertCount=condition.Count,trend=shownTrend,stamps=shownStamps
+                alerts=alerts[slot],severe=severe[slot],alertCount=condition.Count,trend=shownTrend[slot],stamps=shownStamps[slot]
             };
             CabinScreens.Read(aircraft,ref s.a);
             CabinScreens.Read(shafts,turbines,ref s.a);
@@ -184,9 +183,9 @@ namespace Ka52
             {
                 int a=slot>=2 && condition.Count>1 ? 1+Mathf.FloorToInt(Time.unscaledTime/2.2f)%(condition.Count-1):0;
                 s.a.alert=condition.Legend(a);s.a.critical=condition.Critical(a);s.a.extra=condition.Count-1;
-                for(int i=0;i<Math.Min(3,condition.Count);i++) { alerts[i]=condition.Legend(i); severe[i]=condition.Critical(i); }
+                for(int i=0;i<Math.Min(3,condition.Count);i++) { alerts[slot][i]=condition.Legend(i); severe[slot][i]=condition.Critical(i); }
             }
-            if(s.page==5) { Array.Copy(trend,shownTrend,Samples); Array.Copy(stamps,shownStamps,Samples); }
+            if(s.page==5) { Array.Copy(trend,shownTrend[slot],Samples); Array.Copy(stamps,shownStamps[slot],Samples); }
             return p=>p.Page(s);
         }
 

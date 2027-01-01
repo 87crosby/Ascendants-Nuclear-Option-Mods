@@ -43,7 +43,7 @@ namespace TU160Runtime
     [BepInPlugin("tu160.runtime", "Tu-160 runtime companion", Version)]
     public sealed class TU160RuntimePlugin : BaseUnityPlugin
     {
-        internal const string Version = "0.8.3";
+        internal const string Version = "0.8.4";
         internal const string Key = "TU160";
         internal static ManualLogSource Log;
         // 0.7.0: the plugin's config (BepInEx/config/tu160.runtime.cfg), read by TU160SkinBind ([Skin]) and the contact exclusion ([Physics])

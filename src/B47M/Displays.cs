@@ -17,7 +17,12 @@ namespace B47M
         public Turbojet[] jets;
         public UnitPart[] owners;
         static readonly string[] Slots={"nozzle_L","gearbay_L","engine_L","engine_R","gearbay_R","nozzle_R"};
-        readonly InstrumentPanel.Engine[] readings = new InstrumentPanel.Engine[6];
+        // Both faces can show the same page. Each has its own values, because one may still be drawn while the other is read.
+        readonly InstrumentPanel.Engine[][] engines={new InstrumentPanel.Engine[6],new InstrumentPanel.Engine[6]};
+        readonly byte[][] marks=new byte[2][];
+        int face;
+        /// <summary>Seconds between two drawings of a page: flight with every frame.</summary>
+        static float Beat(int page)=>page==0?.015f:.03f;
         int leftPage, rightPage=1, brightness, focus=-1;
         internal bool VideoFocus=>focus==2;
         internal float Gain=>brightness==0?1f:brightness==1?.47f:.19f;
@@ -26,9 +31,9 @@ namespace B47M
         Aircraft aircraft;
         Texture2D primaryTex, systemsTex;
         Material primaryMat, systemsMat;
-        float next;
-        bool turn;
-        PagePress press;
+        readonly float[] due=new float[2];                          // when the left and the right face want their next page
+        float lampAt;
+        PagePress[] press;                                          // one for each face: both are drawn at the same time
         public Material lettering;
         const int W=InstrumentPanel.Width,H=InstrumentPanel.Height;
         static readonly Color32 Dead=new Color32(3,6,7,255);
@@ -101,7 +106,7 @@ namespace B47M
             bool armed=online && Application.isFocused && Time.timeScale>0 &&
                 Input.GetKey(KeyCode.RightControl) && !DynamicMap.mapMaximized && !RadialMenuMain.IsInUse();
             int aim=armed?Aimed():-1;
-            if(focus!=aim){focus=aim;next=0;}
+            if(focus!=aim){focus=aim;due[0]=due[1]=0;}
             if(!armed)return;
             int command=Input.GetKeyDown(KeyCode.Alpha1)?0:Input.GetKeyDown(KeyCode.Alpha2)?1:
                 Input.GetKeyDown(KeyCode.Alpha3)?2:Input.GetMouseButtonDown(2)?focus:-1;
@@ -116,7 +121,7 @@ namespace B47M
             if(command==0)leftPage=(leftPage+1)%3;
             if(command==1)rightPage=(rightPage+1)%3;
             if(command==2)brightness=(brightness+1)%3;
-            next=0;
+            due[0]=due[1]=0;
         }
 
         void Update()
@@ -125,22 +130,23 @@ namespace B47M
                 !GameManager.GetLocalAircraft(out var local) || local != aircraft) return;
             bool online = aircraft.cockpit && !aircraft.cockpit.IsDetached() && aircraft.cockpit.hitPoints > 0;
             Keys(online);
-            press ??= new PagePress();
-            press.Collect();
-            if(Time.unscaledTime<next || !press.Ready)return;
-            next=Time.unscaledTime+.033f;
-            Letters.Light(lettering);
-            // One face per tick, each about fifteen times a second. The values
+            press ??= new[]{new PagePress(),new PagePress()};
+            foreach(var p in press)p.Collect();
+            float now=Time.unscaledTime;
+            bool left=now>=due[0] && press[0].Ready,right=now>=due[1] && press[1].Ready;
+            if(!left && !right)return;
+            if(now>=lampAt){lampAt=now+.033f;Letters.Light(lettering);}
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn=!turn;
-            if (!turn && primary && !primaryMat) Connect(primary, out primaryTex, out primaryMat);
-            if (turn && systems && !systemsMat) Connect(systems, out systemsTex, out systemsMat);
-            if(!turn && primary && primaryTex)Draw(primaryTex,primaryMat,leftPage,online,focus==0);
-            if(turn && systems && systemsTex)Draw(systemsTex,systemsMat,rightPage,online,focus==1);
+            if (left && primary && !primaryMat) Connect(primary, out primaryTex, out primaryMat);
+            if (right && systems && !systemsMat) Connect(systems, out systemsTex, out systemsMat);
+            if (left && primary && primaryTex)Draw(0,primaryTex,primaryMat,leftPage,online,focus==0);
+            if (right && systems && systemsTex)Draw(1,systemsTex,systemsMat,rightPage,online,focus==1);
         }
 
-        void Draw(Texture2D tex,Material mat,int page,bool online,bool selected)
+        void Draw(int side,Texture2D tex,Material mat,int page,bool online,bool selected)
         {
+            face=side;
             Action<InstrumentPanel> draw;
             if(!online)draw=Blank;
             else if(page==0)draw=FlightPage();
@@ -160,7 +166,8 @@ namespace B47M
             }
             if(mat.HasProperty("_EmissionColor"))
                 mat.SetColor("_EmissionColor",Color.white*(Gain*(selected?.92f:.74f)));
-            press.Start(tex,draw);
+            due[side]=Time.unscaledTime+Beat(page);
+            press[side].Start(tex,draw);
         }
 
         Action<InstrumentPanel> FlightPage()
@@ -189,7 +196,6 @@ namespace B47M
         // centerline and separate port/starboard sections are intentionally
         // large enough for a single failed tip or control to be visible.
         Dictionary<UnitPart, Zone> zones;
-        byte[] severity;
 
         static Zone Group(string key)
         {
@@ -208,9 +214,10 @@ namespace B47M
 
         Action<InstrumentPanel> SystemsPage()
         {
+            var readings=engines[face];
             int lost = 0, damaged = 0;
             zones ??= new Dictionary<UnitPart, Zone>(36);
-            severity ??= new byte[8];
+            var severity = marks[face] ??= new byte[8];
             Array.Clear(severity, 0, severity.Length);
             var parts = aircraft.GetAllParts();
             if (parts != null)

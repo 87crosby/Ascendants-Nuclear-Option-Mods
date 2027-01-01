@@ -19,7 +19,7 @@ namespace AN225
             Tail=new Vector3(0,2.59f,-40.5f);                       // under the tail, clear of the hull
         const string Mount="AN225_HoldCamera";                        // row of Rig.g.cs, right wall of the hold under the roof
         const float LookStation=60f,LookUp=1.0f,LookSide=0f;        // the camera looks at this point: metres, over the hold floor
-        const float Droop=14f,Field=50f,Beat=.083f,Idle=1f;         // degrees, degrees, seconds from picture to picture at work and at rest
+        const float Droop=14f,Field=50f,Beat=.03f,Idle=.1f;         // degrees, degrees, seconds from picture to picture at work and at rest
         const int Wide=InstrumentPanel.FeedW,High=InstrumentPanel.FeedH;
         public MeshRenderer screen;                                 // the loadmaster's camera face, read by the in-game check
         public TargetCam optics;

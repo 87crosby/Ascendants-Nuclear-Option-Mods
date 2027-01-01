@@ -16,7 +16,7 @@ namespace UH1Y
         const int Tabs=(int)Page.Strip;
         // Seconds between two drawings of each page while the player looks at it. The displays of the other pilot take three times as long, and
         // so does a face that he does not look at, but never longer than Idle: a glance back must not meet an old picture.
-        static readonly float[] Period={.07f,.11f,.25f,.4f,.25f,.25f,.16f,.4f,.12f,.25f,.35f,.25f};
+        static readonly float[] Period={.015f,.03f,.03f,.1f,.05f,.1f,.05f,.1f,.05f,.1f,.05f,.1f};       // seconds between two drawings of each page in the order of Page: flight with every frame, maps and needles fast, lists ten times a second
         // First pages of the wide displays from left to right, two for each. The pilot sits on the left.
         static readonly Page[] First={Page.Engines,Page.Flight,Page.Map,Page.Systems,Page.Flight,Page.Stores,Page.Targets,Page.Camera};
         static readonly string[] Slots={"engine_L","engine_R"};
@@ -98,15 +98,28 @@ namespace UH1Y
         static float Hour(float t)=>Mathf.Lerp(Night,1,Mathf.Clamp01(Mathf.Min((t-5.2f)/1.6f,(18.8f-t)/1.6f)));
 
         // ---- worker ----
-        GlassCanvas panel;
-        GlassData readings;
-        Thread painter;
-        AutoResetEvent go;
-        volatile int stage;                                         // 0 free, 1 drawing, 2 ready for upload
+        /// <summary>
+        /// One page in work: its own canvas, its own copy of the readings, its own worker thread. Several run side by side, so that the pages
+        /// that move keep pace with the frames like the game's own screens. The worker also puts the finished page into the memory of the texture.
+        /// </summary>
+        sealed class Lane
+        {
+            internal readonly GlassCanvas panel=new GlassCanvas();
+            internal readonly GlassData data=new GlassData();
+            internal readonly AutoResetEvent go=new AutoResetEvent(false);
+            internal Thread painter;
+            internal volatile int stage;                            // 0 free, 1 drawing, 2 ready for upload
+            internal volatile Exception fault;
+            internal int job;internal float sent;                   // picture in work and the time of its readings
+            internal Page page;
+            internal Unity.Collections.NativeArray<Color32> target; // memory of the texture, none before the first picture
+            internal bool placed;                                   // the worker has filled it
+        }
+        const int Lanes=3;
+        Lane[] lanes;
+        Lane lane;                                                  // the one in hand, see Update
+        GlassData readings;                                          // filled on the main thread, copied into the lane with every page
         volatile bool stop;
-        volatile Exception fault;
-        int job;float sent;                                         // picture in work and the time of its readings
-        Page jobPage;
         internal long pagesDrawn;                                   // read by the in-game check
 
         internal void Install(Airframe frame,Aircraft a)
@@ -177,29 +190,34 @@ namespace UH1Y
             for(int i=0;i<glass.Length;i++)
                 glass[i]=new Face{renderer=faces[Panes[i].face],pane=Panes[i],page=Panes[i].first,auto_=Auto(Panes[i])};
 
-            panel=new GlassCanvas();
             readings=new GlassData();
             readings.speedLimit=readings.fastNow=315/3.6f;
             readings.loadLimit=2.3f;readings.massMax=8390;
-            go=new AutoResetEvent(false);
-            painter=new Thread(Paint){IsBackground=true,Name="UH1Y glass"};
-            painter.Start();
+            lanes=new Lane[Lanes];
+            for(int i=0;i<Lanes;i++)
+            {
+                lane=lanes[i]=new Lane();
+                lane.painter=new Thread(Paint){IsBackground=true,Name="UH1Y glass "+(i+1),Priority=System.Threading.ThreadPriority.BelowNormal};
+                lane.painter.Start(lane);
+            }
         }
         static bool Auto(in Pane p)=>p.pages && !p.far && (p.first==Page.Engines || p.first==Page.Systems);
 
-        void Paint()
+        void Paint(object work)
         {
+            var l=(Lane)work;
             while(true)
             {
-                go.WaitOne();
+                l.go.WaitOne();
                 if(stop)return;
                 try
                 {
-                    Draw(panel,readings,jobPage);
-                    panel.Shrink();
+                    Draw(l.panel,l.data,l.page);
+                    l.panel.Shrink();
+                    if(l.target.IsCreated && l.target.Length==l.panel.Pixels.Length){l.target.CopyFrom(l.panel.Pixels);l.placed=true;}
                 }
-                catch(Exception e){fault=e;}                        // reported on the main thread, see Collect
-                stage=2;
+                catch(Exception e){l.fault=e;}                      // reported on the main thread, see Collect
+                l.stage=2;
             }
         }
         internal static void Draw(GlassCanvas panel,GlassData r,Page page)
@@ -249,8 +267,8 @@ namespace UH1Y
             Seated=seated;
             TrackSelection();
             Keys(Seated);
-            if(stage==2)Collect();
-            if(stage==0)Send(online,inside);
+            foreach(var l in lanes)if(l.stage==2){lane=l;Collect();}
+            foreach(var l in lanes)if(l.stage==0){lane=l;Send(online,inside);}
         }
 
         /// <summary>Camera the player looks through. The cockpit is drawn by a camera of its own.</summary>
@@ -283,7 +301,7 @@ namespace UH1Y
         float Beat(Face f,bool inside)
         {
             float beat=Period[(int)f.page]*(f.pane.far?3:1);
-            return !inside?beat*6:looked[f.pane.face]?beat:Mathf.Max(beat,Mathf.Min(beat*3,Idle));
+            return !inside?beat*6:looked[f.pane.face]?beat:Mathf.Clamp(beat*8,.4f,Idle);
         }
         /// <summary>Age of every picture in seconds, in the order of Panes. For the in-game check.</summary>
         internal float[] Ages()
@@ -322,6 +340,8 @@ namespace UH1Y
             Now(f);
         }
 
+        /// <summary>This picture is being drawn now.</summary>
+        bool Busy(int face){foreach(var l in lanes)if(l.stage!=0 && l.job==face)return true;return false;}
         void Send(bool online,bool inside)
         {
             float now=Time.unscaledTime,worst=0;
@@ -331,14 +351,14 @@ namespace UH1Y
                 var f=glass[i];
                 // The one that is the most beats behind goes first, so none can be crowded out by the fast ones. From outside a face that
                 // the camera does not see keeps its picture: all are drawn again as soon as the player sits down.
-                if(!f.renderer || f.rest>now || !Online(f.pane.face) && f.dark || Online(f.pane.face) && !f.dark && !inside && f.material && !looked[f.pane.face])continue;
+                if(!f.renderer || Busy(i) || f.rest>now || !Online(f.pane.face) && f.dark || Online(f.pane.face) && !f.dark && !inside && f.material && !looked[f.pane.face])continue;
                 float late=(now-f.last)/Beat(f,inside);
                 if(late>=1 && late>worst){worst=late;pick=i;}
             }
             if(pick<0)return;
             var face=glass[pick];
             if(face.auto_)Choose(face);
-            job=pick;jobPage=face.page;sent=now;
+            lane.job=pick;lane.page=face.page;lane.sent=now;
             face.last=now;
             online=Online(face.pane.face);
             face.dark=!online;
@@ -352,10 +372,12 @@ namespace UH1Y
                     face.rest=now+Retry;return;
                 }
             }else Lamps=0;
-            panel.hover=pick==aimed?finger:GlassKey.None;
-            panel.hint=legend>=0 && !face.pane.pages && aimed>=0 && face.pane.face==glass[aimed].pane.face?Legends[legend]:null;
-            stage=1;
-            go.Set();
+            lane.panel.hover=pick==aimed?finger:GlassKey.None;
+            lane.panel.hint=legend>=0 && !face.pane.pages && aimed>=0 && face.pane.face==glass[aimed].pane.face?Legends[legend]:null;
+            lane.target=face.picture?face.picture.GetRawTextureData<Color32>():default;lane.placed=false;
+            Snapshot<GlassData>.Copy(readings,lane.data);
+            lane.stage=1;
+            lane.go.Set();
         }
         /// <summary>Hover page below 25 m/s with the rotors up, power page on the ground and in fast flight, until the pilot picks a page.</summary>
         void Choose(Face f)
@@ -372,35 +394,38 @@ namespace UH1Y
         readonly bool[] reported=new bool[Enum.GetValues(typeof(Page)).Length];
         void Collect()
         {
-            var face=glass[job];
-            if(fault!=null)
+            var face=glass[lane.job];
+            if(lane.fault!=null)
             {
                 // A page error must be seen in the log, once for each page. The face keeps its last picture and is drawn again
                 // after a few seconds, or at once when the pilot picks another page.
-                if(!reported[(int)jobPage])
+                if(!reported[(int)lane.page])
                 {
-                    reported[(int)jobPage]=true;
-                    Debug.LogError("UH1Y display page "+jobPage+" failed: "+fault);
+                    reported[(int)lane.page]=true;
+                    Debug.LogError("UH1Y display page "+lane.page+" failed: "+lane.fault);
                 }
-                fault=null;face.rest=Time.unscaledTime+Retry;stage=0;
+                lane.fault=null;face.rest=Time.unscaledTime+Retry;lane.stage=0;
                 return;
             }
-            if(face.renderer && (readings.dark || Online(face.pane.face)))
+            if(face.renderer && (lane.data.dark || Online(face.pane.face)))
             {
-                if(!face.material)Connect(face,panel.Width,panel.Height);
-                var target=face.picture.GetRawTextureData<Color32>();
-                if(target.Length!=panel.Pixels.Length)throw new InvalidOperationException("UH1Y page size on "+face.pane.name);
-                target.CopyFrom(panel.Pixels);
+                if(!face.material)Connect(face,lane.panel.Width,lane.panel.Height);
+                if(!lane.placed)
+                {
+                    var target=face.picture.GetRawTextureData<Color32>();
+                    if(target.Length!=lane.panel.Pixels.Length)throw new InvalidOperationException("UH1Y page size on "+face.pane.name);
+                    target.CopyFrom(lane.panel.Pixels);
+                }
                 face.picture.Apply(false);
-                Array.Copy(panel.zones,face.zones,panel.zoneCount);
-                face.zoneCount=panel.zoneCount;
-                face.shown=jobPage;face.blank=readings.dark;face.taken=sent;
-                if(jobPage==Page.Camera)face.feed=face.blank?0:readings.feed;
-                if(jobPage==Page.Camera && face.feed>0 && video)video.Compose(face.picture);
-                Light(face,job);
+                Array.Copy(lane.panel.zones,face.zones,lane.panel.zoneCount);
+                face.zoneCount=lane.panel.zoneCount;
+                face.shown=lane.page;face.blank=lane.data.dark;face.taken=lane.sent;
+                if(lane.page==Page.Camera)face.feed=face.blank?0:lane.data.feed;
+                if(lane.page==Page.Camera && face.feed>0 && video)video.Compose(face.picture);
+                Light(face,lane.job);
                 pagesDrawn++;
             }
-            stage=0;
+            lane.stage=0;
         }
 
         static readonly int BaseMap=Shader.PropertyToID("_BaseMap"),Emission=Shader.PropertyToID("_EmissionMap"),Glow=Shader.PropertyToID("_EmissionColor");
@@ -477,17 +502,17 @@ namespace UH1Y
         void OnDestroy()
         {
             stop=true;
-            if(go!=null)
+            bool late=false;                                        // a page still being drawn writes into its texture: then that memory stays until the game ends
+            if(lanes!=null)
             {
-                go.Set();
-                // A page that takes longer than this still has to come back to the handle: then it is left to the collector.
-                if(painter.Join(200))go.Dispose();
+                foreach(var l in lanes)l.go.Set();
+                foreach(var l in lanes)if(l.painter.Join(200))l.go.Dispose();else late=true;
             }
             foreach(var mesh in drawnMeshes)if(mesh)Destroy(mesh);
             if(glass==null)return;
             foreach(var f in glass)
             {
-                if(f.picture)Destroy(f.picture);
+                if(f.picture && !late)Destroy(f.picture);
                 if(f.material)Destroy(f.material);
             }
         }
@@ -733,9 +758,11 @@ namespace UH1Y
             SceneSingleton<CombatHUD>.i.ShowWeaponStation(arms.currentWeaponStation);
         }
         // ---- readings ----
+        int sampled=-1;
         void Sample(Page page,float now)
         {
             var r=readings;
+            bool first=sampled!=Time.frameCount;sampled=Time.frameCount;      // the lanes of one frame share what all pages need
             r.imperial=PlayerSettings.unitSystem==PlayerSettings.UnitSystem.Imperial;
             r.dimmer=brightness;r.mapRange=range;
             r.ignitionArmed=ignitionUntil>0?ignitionUntil-now:0;
@@ -747,19 +774,20 @@ namespace UH1Y
                 int m=(int)(day*60)%1440;
                 if(m!=minute){minute=m;r.clock=(m/60).ToString("00")+":"+(m%60).ToString("00");}
             }
-            SampleFlight(r,now);
-            SampleDrive(r);
-            SampleControls(r);
+            if(first)SampleFlight(r,now);
+            if(first)SampleDrive(r);
+            if(first)SampleControls(r);
             if(now>=nextFuel){nextFuel=now+.5f;SampleFuel(r);}
             if(now>=nextStores){nextStores=now+.3f;SampleStores(r);}
             // Time left at the flow of the last seconds. One moment of high or no flow, as at the start, says nothing about it.
             burn=burn<=0?r.flow:Mathf.Lerp(burn,r.flow,1-Mathf.Exp(-(now-lastBurn)/4));lastBurn=now;
             r.endurance=burn>.02f && r.flow>.02f?r.fuelKg/burn/60:0;
-            SampleTargets(r);
+            if(first)SampleTargets(r);
             if(video)video.Describe(r);
-            if(now>=nextMap && (page==Page.Map || r.markCount==0)){nextMap=now+.4f;SampleMap(r,now);}
-            Steer(r);
-            if(now>=nextHealth){nextHealth=now+.4f;SampleHealth(r);}
+            if(now>=nextMap && (page==Page.Map || r.markCount==0)){nextMap=now+.2f;SampleMap(r,now);}
+            Carry(r);
+            if(first)Steer(r);
+            if(now>=nextHealth){nextHealth=now+.25f;SampleHealth(r);}
             Alert(r);
         }
 
@@ -894,6 +922,7 @@ namespace UH1Y
             r.mass=aircraft.GetMass();
         }
 
+        void StoreShape(int set,float length,float mass){foreach(var l in lanes)l.panel.StoreShape(set,length,mass);}
         void SampleStores(GlassData r)
         {
             var arms=aircraft.weaponManager;
@@ -920,7 +949,7 @@ namespace UH1Y
                 }
                 // The jamming pod is a countermeasure, not a weapon: no station carries it and it has no rounds, but it hangs on its pylon.
                 var hung=sets[i].mount.WeaponMount;
-                if(hung && !hung.info && !k.gone){k.store=hung.mountName;k.left=k.full=1;panel.StoreShape(i,0,0);}
+                if(hung && !hung.info && !k.gone){k.store=hung.mountName;k.left=k.full=1;StoreShape(i,0,0);}
                 r.racks[i]=k;
             }
             r.hook=0;r.hookLoad=r.hookLine=0;
@@ -943,7 +972,7 @@ namespace UH1Y
                     {
                         k.store=string.IsNullOrEmpty(w.info.shortName)?w.info.weaponName:w.info.shortName;
                         var kind=w.info.weaponPrefab && w.info.weaponPrefab.TryGetComponent<Unit>(out var round)?round.definition:null;
-                        panel.StoreShape(i,kind?kind.length:0,w.info.massPerRound>0?w.info.massPerRound:kind?kind.mass:0);
+                        StoreShape(i,kind?kind.length:0,w.info.massPerRound>0?w.info.massPerRound:kind?kind.mass:0);
                     }
                     k.active|=s==current;
                 }
@@ -977,12 +1006,22 @@ namespace UH1Y
             }
         }
 
+        GlobalPosition charted;                                     // where the aircraft was when the marks were last moved
+        /// <summary>Between two scans the map glides on: the marks move by the way that the aircraft has flown since.</summary>
+        void Carry(GlassData r)
+        {
+            var own=aircraft.transform.GlobalPosition();
+            float east=own.x-charted.x,north=own.z-charted.z;
+            charted=own;
+            for(int i=0;i<r.markCount;i++){r.marks[i].x-=east;r.marks[i].z-=north;}
+        }
         void SampleMap(GlassData r,float now)
         {
             r.markCount=r.friends=r.hostiles=0;
             var hq=aircraft.NetworkHQ;
             if(!hq)return;
             var own=aircraft.transform.GlobalPosition();
+            charted=own;
             if(now>=nextBases)
             {
                 nextBases=now+10;

@@ -9,7 +9,7 @@ namespace J35Runtime
         public const string PluginGuid = "j35.runtime";
         public const string PluginName = "J35.Runtime";
         /// <summary>J-35 initial runtime companion.</summary>
-        public const string PluginVersion = "0.2.1";
+        public const string PluginVersion = "0.2.2";
         public const string HarmonyId = "j35.runtime";
         public const string DefinitionKey = J35Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>

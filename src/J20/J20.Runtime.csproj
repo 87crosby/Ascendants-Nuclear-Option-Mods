@@ -6,10 +6,10 @@
     <AssemblyName>J20.Runtime</AssemblyName>
     <OutputPath>$(MSBuildProjectDirectory)\..\..\Build\Runtime\</OutputPath>
     <RootNamespace>J20Runtime</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <AssemblyVersion>0.2.0.0</AssemblyVersion>
     <FileVersion>0.2.0.0</FileVersion>
-    <InformationalVersion>0.2.0</InformationalVersion>
+    <InformationalVersion>0.2.1</InformationalVersion>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic>
     <DebugType>none</DebugType>

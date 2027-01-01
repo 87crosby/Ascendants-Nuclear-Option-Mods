@@ -14,7 +14,7 @@ namespace FB62
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.fb62.caracal", "FB-62 Caracal", "0.3.1")]
+    [BepInPlugin("local.fb62.caracal", "FB-62 Caracal", "0.3.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

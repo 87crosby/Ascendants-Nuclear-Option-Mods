@@ -18,9 +18,9 @@ namespace H20
         Aircraft aircraft;
         Texture2D primaryTex, systemsTex;
         Material primaryMat, systemsMat;
-        float next;
-        bool turn;
-        PagePress press;
+        readonly float[] due=new float[2];                          // when the left and the right face want their next page
+        float lampAt;
+        PagePress[] press;                                          // one for each face: both are drawn at the same time
         public Material lettering;
         readonly InstrumentPanel.Engine[] readings = new InstrumentPanel.Engine[2];
         const int W=InstrumentPanel.Width,H=InstrumentPanel.Height;
@@ -49,27 +49,27 @@ namespace H20
         {
             if (!aircraft || CameraStateManager.cameraMode != CameraMode.cockpit ||
                 !GameManager.GetLocalAircraft(out var local) || local != aircraft) return;
-            press ??= new PagePress();
-            press.Collect();
-            if (Time.unscaledTime < next || !press.Ready) return;
-            next = Time.unscaledTime + .033f;
-            Letters.Light(lettering);
-            // One face per tick, each about fifteen times a second. The values
+            press ??= new[]{new PagePress(),new PagePress()};
+            foreach(var p in press)p.Collect();
+            float now=Time.unscaledTime;
+            bool left=now>=due[0] && press[0].Ready,right=now>=due[1] && press[1].Ready;
+            if(!left && !right)return;
+            if(now>=lampAt){lampAt=now+.033f;Letters.Light(lettering);}
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn = !turn;
-            if (!turn && primary && !primaryMat)
+            if (left && primary && !primaryMat)
             {
                 Connect(primary, out primaryTex, out primaryMat);
                 if (repeatLeft) repeatLeft.sharedMaterial = primaryMat;
             }
-            if (turn && systems && !systemsMat)
+            if (right && systems && !systemsMat)
             {
                 Connect(systems, out systemsTex, out systemsMat);
                 if (repeatRight) repeatRight.sharedMaterial = systemsMat;
             }
             bool online = aircraft.cockpit && !aircraft.cockpit.IsDetached() && aircraft.cockpit.hitPoints > 0;
-            if (!turn && primary && primaryTex) press.Start(primaryTex, online ? FlightPage() : Blank);
-            if (turn && systems && systemsTex) press.Start(systemsTex, online ? SystemsPage() : Blank);
+            if (left && primary && primaryTex) {due[0]=now+.015f;press[0].Start(primaryTex, online ? FlightPage() : Blank);}
+            if (right && systems && systemsTex) {due[1]=now+.03f;press[1].Start(systemsTex, online ? SystemsPage() : Blank);}
         }
 
         Action<InstrumentPanel> FlightPage()

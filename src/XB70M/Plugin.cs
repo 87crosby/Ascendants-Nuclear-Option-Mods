@@ -15,7 +15,7 @@ namespace XB70M
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.xb70m", "XB-70M", "0.3.3")]
+    [BepInPlugin("local.xb70m", "XB-70M", "0.3.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

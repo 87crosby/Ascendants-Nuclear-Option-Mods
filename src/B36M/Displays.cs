@@ -16,9 +16,9 @@ namespace B36M
         Aircraft aircraft;
         Texture2D primaryTex, systemsTex;
         Material primaryMat, systemsMat;
-        float next;
-        bool turn;
-        PagePress press;
+        readonly float[] due=new float[2];                          // when the left and the right face want their next page
+        float lampAt;
+        PagePress[] press;                                          // one for each face: both are drawn at the same time
         public Material lettering;
         const int W=InstrumentPanel.Width,H=InstrumentPanel.Height;
         static readonly Color32 Dead=new Color32(3,6,7,255);
@@ -38,7 +38,12 @@ namespace B36M
         void Awake() => aircraft = GetComponent<Aircraft>();
 
         public EngineVisuals[] power;
-        readonly InstrumentPanel.Engine[] readings=new InstrumentPanel.Engine[8];
+        // Both faces can show the same page. Each has its own values, because one may still be drawn while the other is read.
+        readonly InstrumentPanel.Engine[][] engines={new InstrumentPanel.Engine[8],new InstrumentPanel.Engine[8]};
+        readonly byte[][] marks=new byte[2][];
+        int face;
+        /// <summary>Seconds between two drawings of a page: flight with every frame.</summary>
+        static float Beat(int page)=>page==0?.015f:.03f;
         public int leftPage, rightPage=1;
         public bool dimmed;
         // Read the projected glass itself, even at an oblique view. Do not put
@@ -73,7 +78,7 @@ namespace B36M
         {
             if(id==0)return FlightPage();
             if(id==1)return SystemsPage();
-            ReadEngines();
+            var readings=ReadEngines();
             return p=>p.Power(readings);
         }
 
@@ -83,29 +88,29 @@ namespace B36M
             if (CameraStateManager.cameraMode != CameraMode.cockpit ||
                 !GameManager.GetLocalAircraft(out var local) || local != aircraft) return;
             Keys();
-            press ??= new PagePress();
-            press.Collect();
-            if(Time.unscaledTime<next || !press.Ready)return;
-            next=Time.unscaledTime+.033f;
-            Letters.Light(lettering);
-            // One face per tick, each about fifteen times a second. The values
+            press ??= new[]{new PagePress(),new PagePress()};
+            foreach(var p in press)p.Collect();
+            float now=Time.unscaledTime;
+            bool left=now>=due[0] && press[0].Ready,right=now>=due[1] && press[1].Ready;
+            if(!left && !right)return;
+            if(now>=lampAt){lampAt=now+.033f;Letters.Light(lettering);}
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn=!turn;
-            if (!turn && primary && !primaryMat)
+            if (left && primary && !primaryMat)
             {
                 Connect(primary, out primaryTex, out primaryMat);
                 if(repeatLeft)repeatLeft.sharedMaterial=primaryMat;
             }
-            if (turn && systems && !systemsMat)
+            if (right && systems && !systemsMat)
             {
                 Connect(systems, out systemsTex, out systemsMat);
                 if(repeatRight)repeatRight.sharedMaterial=systemsMat;
             }
             bool online = aircraft.cockpit && !aircraft.cockpit.IsDetached() && aircraft.cockpit.hitPoints > 0;
-            if (!turn && primary && primaryTex)
-                press.Start(primaryTex, online ? Page(leftPage) : Blank);
-            if (turn && systems && systemsTex)
-                press.Start(systemsTex, online ? Page(rightPage) : Blank);
+            if (left && primary && primaryTex)
+                {due[0]=now+Beat(leftPage);face=0;press[0].Start(primaryTex, online ? Page(leftPage) : Blank);}
+            if (right && systems && systemsTex)
+                {due[1]=now+Beat(rightPage);face=1;press[1].Start(systemsTex, online ? Page(rightPage) : Blank);}
         }
 
         Action<InstrumentPanel> FlightPage()
@@ -123,8 +128,9 @@ namespace B36M
 
         // Left to right: jet pair, props one to six, jet pair. Each side's bank
         // stores its three pushers from the root outward, then the pod.
-        void ReadEngines()
+        InstrumentPanel.Engine[] ReadEngines()
         {
+            var readings=engines[face];
             for(int i=0;i<8;i++)readings[i]=new InstrumentPanel.Engine{gone=true};
             foreach(var bank in power)
             {
@@ -152,13 +158,13 @@ namespace B36M
                         rpm=Mathf.Clamp01(rpm),kN=thrust*.001f,output=capacity>0?Mathf.Clamp01(thrust/capacity):0};
                 }
             }
+            return readings;
         }
 
         // The diagram groups adjacent B36 parts into fourteen zones. Its
         // centerline and separate port/starboard sections are intentionally
         // large enough for a single failed tip or control to be visible.
         Dictionary<UnitPart, Zone> zones;
-        byte[] severity;
 
         static Zone Group(string key)
         {
@@ -181,7 +187,7 @@ namespace B36M
         {
             int lost = 0, damaged = 0;
             zones ??= new Dictionary<UnitPart, Zone>(36);
-            severity ??= new byte[14];
+            var severity = marks[face] ??= new byte[14];
             Array.Clear(severity, 0, severity.Length);
             var parts = aircraft.GetAllParts();
             if (parts != null)
@@ -200,7 +206,7 @@ namespace B36M
                 }
             }
             var gear=aircraft.gearState;
-            ReadEngines();
+            var readings=ReadEngines();
             float fuel=Mathf.Clamp01(aircraft.GetFuelLevel());
             int weight=Mathf.RoundToInt(aircraft.GetFuelQuantity());
             var legs=gear==LandingGear.GearState.LockedExtended?"DOWN":

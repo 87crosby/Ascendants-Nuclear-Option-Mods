@@ -15,7 +15,7 @@ namespace J10C
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.j10c", "J-10C", "0.2.1")]
+    [BepInPlugin("local.j10c", "J-10C", "0.2.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

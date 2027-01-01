@@ -136,7 +136,7 @@ namespace MIG31.Runtime
             {
                 model?.Collect();
                 if(Time.unscaledTime<next||model!=null&&!model.Ready)return;
-                next=Time.unscaledTime+.10f;
+                next=Time.unscaledTime+.015f;
                 if(!aircraft||!visual||!aircraft.cockpit||aircraft.cockpit.transform!=transform||
                    aircraft.cockpit.parentUnit!=aircraft||aircraft.cockpit.IsDetached()||
                    aircraft.disabled||aircraft.HasEjected())
@@ -173,7 +173,7 @@ namespace MIG31.Runtime
                     altitude=height,kmh=speed*3.6f,climb=rb.linearVelocity.y,
                     fuel=aircraft.GetFuelLevel(),mach=sound>0?speed/sound:float.NaN
                 });
-                next=Time.unscaledTime+(pilot?.066f:.15f);
+                next=Time.unscaledTime+(pilot?.015f:.1f);
             }
             catch(Exception e){
                 Plugin.Log?.LogWarning("MiG-31BM auxiliary display disabled for this instance: "+e);

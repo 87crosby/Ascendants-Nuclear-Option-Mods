@@ -47,7 +47,6 @@ namespace J15.Runtime
         MeshRenderer faces;
         Mesh mesh;
         Sheet[] sheets;
-        int turn;
         float nextLight;
 
         internal static void Bind(Aircraft a)
@@ -95,9 +94,9 @@ namespace J15.Runtime
             if (!shader || !shader.isSupported) throw new InvalidOperationException("No supported display shader");
             var values=new float[InstrumentPanel.StandbyScales.Length];
             sheets=new[]{
-                new Sheet("centre display",InstrumentPanel.PrimaryWidth,InstrumentPanel.PrimaryHeight,.06f,shader,(p,s)=>p.Primary(s)),
-                new Sheet("monitors",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.18f,shader,(p,s)=>p.Monitors(s)),
-                new Sheet("standby dials",InstrumentPanel.StandbyWidth,InstrumentPanel.StandbyHeight,.09f,shader,(p,s)=>
+                new Sheet("centre display",InstrumentPanel.PrimaryWidth,InstrumentPanel.PrimaryHeight,.015f,shader,(p,s)=>p.Primary(s)),
+                new Sheet("monitors",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.05f,shader,(p,s)=>p.Monitors(s)),
+                new Sheet("standby dials",InstrumentPanel.StandbyWidth,InstrumentPanel.StandbyHeight,.03f,shader,(p,s)=>
                 {
                     values[1]=s.kmh;values[2]=s.altitude;values[3]=s.heading;
                     p.Standby(values,s.pitch,s.bank);
@@ -162,14 +161,7 @@ namespace J15.Runtime
                 }
                 if (!faces) Initialize();
                 float time=Time.time;
-                // One finished picture goes to the graphics card in a frame, the sheets in turn.
-                for (int i=0;i<sheets.Length;i++)
-                {
-                    int k=(turn+i)%sheets.Length;
-                    if (!sheets[k].Collect()) continue;
-                    turn=k+1;
-                    break;
-                }
+                foreach (var s in sheets) s.Collect();
                 FlightState now=default;
                 bool read=false;
                 foreach (var s in sheets)

@@ -92,7 +92,8 @@ namespace AH1Z
             }
             Flight(r);Drive(r);Arms(r);Targets(r);
             if(now>=nextSlow){nextSlow=now+.5f;Fuel(r,now);}
-            if(now>=nextMap){nextMap=now+.4f;Map(r,now);}
+            if(now>=nextMap){nextMap=now+.2f;Map(r,now);}
+            Carry(r);
         }
 
         void Flight(Readings r)
@@ -228,11 +229,21 @@ namespace AH1Z
             }
         }
 
+        GlobalPosition charted;                     // where the aircraft was when the marks were last moved
+        // Between two scans the map glides on: the marks move by the way that the aircraft has flown since.
+        void Carry(Readings r)
+        {
+            var own=aircraft.transform.GlobalPosition();
+            float east=own.x-charted.x,north=own.z-charted.z;
+            charted=own;
+            for(int i=0;i<r.markCount;i++){r.marks[i].x-=east;r.marks[i].z-=north;}
+        }
         void Map(Readings r,float now)
         {
             r.markCount=r.friends=r.hostiles=0;
             var hq=aircraft.NetworkHQ;if(!hq)return;
             var own=aircraft.transform.GlobalPosition();
+            charted=own;
             if(now>=nextBases)
             {
                 nextBases=now+10;home.Clear();fields.Clear();

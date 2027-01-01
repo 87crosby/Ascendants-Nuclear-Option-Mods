@@ -284,8 +284,8 @@ namespace TU160Runtime
         internal static readonly string[] Names = { "pfd", "nd", "dmg", "sys", "eng", "cas" };
         // designed face sizes (mm), = tu160_cockpit.MFD_W / MFD_H, ENG_W / ENG_H, CAS_W / CAS_H
         internal static readonly float[] DesignW = { 200f, 200f, 200f, 200f, 460f, 440f }, DesignH = { 160f, 160f, 160f, 160f, 226f, 34f };
-        // refresh period (s): attitude 20 Hz, the rest 10 Hz, CAS / damage 5 Hz
-        internal static readonly float[] Period = { .05f, .1f, .2f, .1f, .1f, .2f };
+        // refresh period (s): attitude with every frame, the rest every second one
+        internal static readonly float[] Period = { .015f, .03f, .03f, .03f, .03f, .03f };
 
         internal static int PageOf(string name) { for (int i = 0; i < Count; i++) if (string.Equals(Names[i], name, StringComparison.OrdinalIgnoreCase)) return i; return -1; }
 

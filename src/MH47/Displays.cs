@@ -21,7 +21,7 @@ namespace MH47
         const int Tabs=(int)Page.Strip;
         // Seconds between two drawings of each page while the player looks at it. The displays of the other pilot take three times as long, and
         // so does a face that he does not look at, but never longer than Idle: a glance back must not meet an old picture.
-        static readonly float[] Period={.07f,.11f,.25f,.4f,.25f,.25f,.16f,.4f,.12f,.25f,.35f,.25f,.16f,.6f,.5f,.3f,.12f,.14f};
+        static readonly float[] Period={.015f,.03f,.03f,.1f,.05f,.1f,.05f,.1f,.05f,.1f,.05f,.1f,.03f,.1f,.1f,.05f,.05f,.05f};       // seconds between two drawings of each page in the order of Page: flight with every frame, maps and needles fast, lists ten times a second
         // First pages of the upright displays from left to right: two of the left pilot, the middle one, two of the player on the right.
         static readonly Page[] First={Page.Stores,Page.Systems,Page.Engines,Page.Flight,Page.Map};
         static readonly (string face,Page page)[] Small={("ScreenStby",Page.Standby),("ScreenRwr",Page.Threat),("ScreenNr",Page.Rotor),("ScreenRalt",Page.Altimeter)};
@@ -102,15 +102,28 @@ namespace MH47
         static float Hour(float t)=>Mathf.Lerp(Night,1,Mathf.Clamp01(Mathf.Min((t-5.2f)/1.6f,(18.8f-t)/1.6f)));
 
         // ---- worker ----
-        InstrumentPanel panel;
-        Readings readings;
-        Thread painter;
-        AutoResetEvent go;
-        volatile int stage;                                         // 0 free, 1 drawing, 2 ready for upload
+        /// <summary>
+        /// One page in work: its own canvas, its own copy of the readings, its own worker thread. Several run side by side, so that the pages
+        /// that move keep pace with the frames like the game's own screens. The worker also puts the finished page into the memory of the texture.
+        /// </summary>
+        sealed class Lane
+        {
+            internal readonly InstrumentPanel panel=new InstrumentPanel();
+            internal readonly Readings data=new Readings();
+            internal readonly AutoResetEvent go=new AutoResetEvent(false);
+            internal Thread painter;
+            internal volatile int stage;                            // 0 free, 1 drawing, 2 ready for upload
+            internal volatile Exception fault;
+            internal int job;internal float sent;                   // picture in work and the time of its readings
+            internal Page page;
+            internal Unity.Collections.NativeArray<Color32> target; // memory of the texture, none before the first picture
+            internal bool placed;                                   // the worker has filled it
+        }
+        const int Lanes=3;
+        Lane[] lanes;
+        Lane lane;                                                  // the one in hand, see Update
+        Readings readings;                                          // filled on the main thread, copied into the lane with every page
         volatile bool stop;
-        volatile Exception fault;
-        int job;float sent;                                         // picture in work and the time of its readings
-        Page jobPage;
         internal long pagesDrawn;                                   // read by the in-game check
 
         /// <summary>First face of the camera page, named to VideoDisplay and the in-game check.</summary>
@@ -207,28 +220,33 @@ namespace MH47
             for(int i=0;i<glass.Length;i++)
                 glass[i]=new Face{renderer=faces[Panes[i].face],pane=Panes[i],page=Panes[i].first,auto_=Auto(Panes[i])};
             BindKeys();
-            panel=new InstrumentPanel();
             readings=new Readings();
             readings.loadLimit=FlightLimits.MaxG;readings.massMax=Flight.MaxKg;
-            go=new AutoResetEvent(false);
-            painter=new Thread(Paint){IsBackground=true,Name="MH47 glass"};
-            painter.Start();
+            lanes=new Lane[Lanes];
+            for(int i=0;i<Lanes;i++)
+            {
+                lane=lanes[i]=new Lane();
+                lane.painter=new Thread(Paint){IsBackground=true,Name="MH47 glass "+(i+1),Priority=System.Threading.ThreadPriority.BelowNormal};
+                lane.painter.Start(lane);
+            }
         }
         static bool Auto(in Pane p)=>p.pages && !p.far && p.first==Page.Map;
 
-        void Paint()
+        void Paint(object work)
         {
+            var l=(Lane)work;
             while(true)
             {
-                go.WaitOne();
+                l.go.WaitOne();
                 if(stop)return;
                 try
                 {
-                    Draw(panel,readings,jobPage);
-                    panel.Shrink();
+                    Draw(l.panel,l.data,l.page);
+                    l.panel.Shrink();
+                    if(l.target.IsCreated && l.target.Length==l.panel.Pixels.Length){l.target.CopyFrom(l.panel.Pixels);l.placed=true;}
                 }
-                catch(Exception e){fault=e;}                        // reported on the main thread, see Collect
-                stage=2;
+                catch(Exception e){l.fault=e;}                      // reported on the main thread, see Collect
+                l.stage=2;
             }
         }
         internal static void Draw(InstrumentPanel panel,Readings r,Page page)
@@ -276,8 +294,8 @@ namespace MH47
             if(seated && !Seated)Refresh();
             Seated=seated;
             Keys(Seated);
-            if(stage==2)Collect();
-            if(stage==0)Send(online,inside);
+            foreach(var l in lanes)if(l.stage==2){lane=l;Collect();}
+            foreach(var l in lanes)if(l.stage==0){lane=l;Send(online,inside);}
         }
 
         /// <summary>Camera the player looks through. The cockpit is drawn by a camera of its own.</summary>
@@ -310,7 +328,7 @@ namespace MH47
         float Beat(Face f,bool inside)
         {
             float beat=Period[(int)f.page]*(f.pane.far?3:1);
-            return !inside?beat*6:looked[f.pane.face]?beat:Mathf.Max(beat,Mathf.Min(beat*3,Idle));
+            return !inside?beat*6:looked[f.pane.face]?beat:Mathf.Clamp(beat*8,.4f,Idle);
         }
         /// <summary>Age of every picture in seconds, in the order of Panes. For the in-game check.</summary>
         internal float[] Ages()
@@ -320,6 +338,8 @@ namespace MH47
             return ages;
         }
 
+        /// <summary>This picture is being drawn now.</summary>
+        bool Busy(int face){foreach(var l in lanes)if(l.stage!=0 && l.job==face)return true;return false;}
         void Send(bool online,bool inside)
         {
             float now=Time.unscaledTime,worst=0;
@@ -329,22 +349,24 @@ namespace MH47
                 var f=glass[i];
                 // The one that is the most beats behind goes first, so none can be crowded out by the fast ones. From outside a face that
                 // the camera does not see keeps its picture: all are drawn again as soon as the player sits down.
-                if(!f.renderer || f.rest>now || !online && f.dark || !inside && f.material && !looked[f.pane.face])continue;
+                if(!f.renderer || Busy(i) || f.rest>now || !online && f.dark || !inside && f.material && !looked[f.pane.face])continue;
                 float late=(now-f.last)/Beat(f,inside);
                 if(late>=1 && late>worst){worst=late;pick=i;}
             }
             if(pick<0)return;
             var face=glass[pick];
             if(face.auto_)Choose(face);
-            job=pick;jobPage=face.page;sent=now;
+            lane.job=pick;lane.page=face.page;lane.sent=now;
             face.last=now;
             face.dark=!online;
             readings.dark=!online;
             if(online)Sample(face.page,now);else Lamps=0;
-            panel.hover=pick==aimed?finger:Touch.None;
-            panel.hint=legend>=0 && !face.pane.pages && aimed>=0 && face.pane.face==glass[aimed].pane.face?Legends[legend]:null;
-            stage=1;
-            go.Set();
+            lane.panel.hover=pick==aimed?finger:Touch.None;
+            lane.panel.hint=legend>=0 && !face.pane.pages && aimed>=0 && face.pane.face==glass[aimed].pane.face?Legends[legend]:null;
+            lane.target=face.picture?face.picture.GetRawTextureData<Color32>():default;lane.placed=false;
+            Snapshot<Readings>.Copy(readings,lane.data);
+            lane.stage=1;
+            lane.go.Set();
         }
         /// <summary>Hover page below 25 m/s in the air, else the map, until the pilot picks a page.</summary>
         void Choose(Face f)
@@ -360,35 +382,38 @@ namespace MH47
         readonly bool[] reported=new bool[Enum.GetValues(typeof(Page)).Length];
         void Collect()
         {
-            var face=glass[job];
-            if(fault!=null)
+            var face=glass[lane.job];
+            if(lane.fault!=null)
             {
                 // A page error must be seen in the log, once for each page. The face keeps its last picture and is drawn again
                 // after a few seconds, or at once when the pilot picks another page.
-                if(!reported[(int)jobPage])
+                if(!reported[(int)lane.page])
                 {
-                    reported[(int)jobPage]=true;
-                    Log.Error("display page "+jobPage+" on "+face.pane.name+" failed, trying again every "+Retry+" s",fault);
+                    reported[(int)lane.page]=true;
+                    Log.Error("display page "+lane.page+" on "+face.pane.name+" failed, trying again every "+Retry+" s",lane.fault);
                 }
-                fault=null;face.rest=Time.unscaledTime+Retry;stage=0;
+                lane.fault=null;face.rest=Time.unscaledTime+Retry;lane.stage=0;
                 return;
             }
             if(face.renderer)
             {
-                if(!face.material)Connect(face,panel.Width,panel.Height);
-                var target=face.picture.GetRawTextureData<Color32>();
-                if(target.Length!=panel.Pixels.Length)throw new InvalidOperationException("MH47 page size on "+face.pane.name);
-                target.CopyFrom(panel.Pixels);
+                if(!face.material)Connect(face,lane.panel.Width,lane.panel.Height);
+                if(!lane.placed)
+                {
+                    var target=face.picture.GetRawTextureData<Color32>();
+                    if(target.Length!=lane.panel.Pixels.Length)throw new InvalidOperationException("MH47 page size on "+face.pane.name);
+                    target.CopyFrom(lane.panel.Pixels);
+                }
                 face.picture.Apply(false);
-                Array.Copy(panel.zones,face.zones,panel.zoneCount);
-                face.zoneCount=panel.zoneCount;
-                face.shown=jobPage;face.blank=readings.dark;face.taken=sent;
-                if(jobPage==Page.Camera)face.feed=face.blank?0:readings.feed;
-                if(jobPage==Page.Camera && face.feed>0 && video)video.Compose(face.picture);
-                Light(face,job);
+                Array.Copy(lane.panel.zones,face.zones,lane.panel.zoneCount);
+                face.zoneCount=lane.panel.zoneCount;
+                face.shown=lane.page;face.blank=lane.data.dark;face.taken=lane.sent;
+                if(lane.page==Page.Camera)face.feed=face.blank?0:lane.data.feed;
+                if(lane.page==Page.Camera && face.feed>0 && video)video.Compose(face.picture);
+                Light(face,lane.job);
                 pagesDrawn++;
             }
-            stage=0;
+            lane.stage=0;
         }
 
         static readonly int BaseMap=Shader.PropertyToID("_BaseMap"),Emission=Shader.PropertyToID("_EmissionMap"),Glow=Shader.PropertyToID("_EmissionColor");
@@ -465,16 +490,16 @@ namespace MH47
         void OnDestroy()
         {
             stop=true;
-            if(go!=null)
+            bool late=false;                                        // a page still being drawn writes into its texture: then that memory stays until the game ends
+            if(lanes!=null)
             {
-                go.Set();
-                // A page that takes longer than this still has to come back to the handle: then it is left to the collector.
-                if(painter.Join(200))go.Dispose();
+                foreach(var l in lanes)l.go.Set();
+                foreach(var l in lanes)if(l.painter.Join(200))l.go.Dispose();else late=true;
             }
             if(glass==null)return;
             foreach(var f in glass)
             {
-                if(f.picture)Destroy(f.picture);
+                if(f.picture && !late)Destroy(f.picture);
                 if(f.material)Destroy(f.material);
             }
         }
@@ -727,11 +752,6 @@ namespace MH47
             var arms=aircraft.weaponManager;
             switch(touch)
             {
-                case Touch.Arm:                                     // the gear key of the game: extended = safe, retracted = armed (FixedGear.cs)
-                    if(aircraft.radarAlt<=.2f)return;               // same guard as that key
-                    if(aircraft.gearState==LandingGear.GearState.LockedExtended)aircraft.SetGear(false);
-                    else if(aircraft.gearState==LandingGear.GearState.LockedRetracted)aircraft.SetGear(true);
-                    return;
                 case Touch.NavLights:aircraft.ToggleNavLights();return;
                 case Touch.Radar:if(aircraft.radar)aircraft.CmdToggleRadar();return;
                 case Touch.Hold:{var filter=aircraft.GetControlsFilter();if(filter)filter.ToggleAutoHover();return;}
@@ -756,9 +776,11 @@ namespace MH47
             SceneSingleton<CombatHUD>.i.ShowWeaponStation(arms.currentWeaponStation);
         }
         // ---- readings ----
+        int sampled=-1;
         void Sample(Page page,float now)
         {
             var r=readings;
+            bool first=sampled!=Time.frameCount;sampled=Time.frameCount;      // the lanes of one frame share what all pages need
             r.imperial=PlayerSettings.unitSystem==PlayerSettings.UnitSystem.Imperial;
             r.dimmer=brightness;r.mapRange=range;
             r.ignitionArmed=ignitionUntil>0?ignitionUntil-now:0;
@@ -770,19 +792,20 @@ namespace MH47
                 int m=(int)(day*60)%1440;
                 if(m!=minute){minute=m;r.clock=(m/60).ToString("00")+":"+(m%60).ToString("00");}
             }
-            SampleFlight(r,now);
-            SampleDrive(r);
-            SampleControls(r);
+            if(first)SampleFlight(r,now);
+            if(first)SampleDrive(r);
+            if(first)SampleControls(r);
             if(now>=nextFuel){nextFuel=now+.5f;SampleFuel(r);}
             if(now>=nextStores){nextStores=now+.3f;SampleStores(r);}
             // Time left at the flow of the last seconds. One moment of high or no flow, as at the start, says nothing about it.
             burn=burn<=0?r.flow:Mathf.Lerp(burn,r.flow,1-Mathf.Exp(-(now-lastBurn)/4));lastBurn=now;
             r.endurance=burn>.02f && r.flow>.02f?r.fuelKg/burn/60:0;
-            SampleTargets(r);
+            if(first)SampleTargets(r);
             if(video)video.Describe(r);
-            if(now>=nextMap && (page==Page.Map || page==Page.Threat || r.markCount==0)){nextMap=now+.4f;SampleMap(r,now);}
-            Steer(r);
-            if(now>=nextHealth){nextHealth=now+.4f;SampleHealth(r);}
+            if(now>=nextMap && (page==Page.Map || page==Page.Threat || r.markCount==0)){nextMap=now+.2f;SampleMap(r,now);}
+            Carry(r);
+            if(first)Steer(r);
+            if(now>=nextHealth){nextHealth=now+.25f;SampleHealth(r);}
             Alert(r);
         }
 
@@ -932,6 +955,7 @@ namespace MH47
             return s.Trim();
         }
         static readonly (string,string)[] Briefs={("LEFT"," L "),("RIGHT"," R "),("FORWARD"," FWD "),("(FRONT)"," FWD "),("(REAR)"," AFT "),("GUNS"," GUN "),("CREW"," "),("WINDOW"," "),("PYLON"," "),("CARGO"," "),("SLINGLOAD"," ")};
+        void StoreShape(int set,float length,float mass){foreach(var l in lanes)l.panel.StoreShape(set,length,mass);}
         void SampleStores(Readings r)
         {
             var arms=aircraft.weaponManager;
@@ -968,7 +992,7 @@ namespace MH47
                 if(places>0){k.x/=places;k.s/=places;k.twin=portSide&&starSide||k.portGone!=k.starGone&&r.racks[i].twin;}else{k.x=r.racks[i].x;k.s=r.racks[i].s;k.twin=r.racks[i].twin;}
                 // A mount without a weapon of its own has no rounds and no entry in the weapon list, but it is there.
                 var hung=sets[i].mount.WeaponMount;
-                if(hung && !hung.info && !k.gone){k.store=hung.mountName;k.left=k.full=1;panel.StoreShape(i,0,0);}
+                if(hung && !hung.info && !k.gone){k.store=hung.mountName;k.left=k.full=1;StoreShape(i,0,0);}
                 r.racks[i]=k;
             }
             r.hook=0;r.hookLoad=0;
@@ -996,7 +1020,7 @@ namespace MH47
                     {
                         k.store=string.IsNullOrEmpty(w.info.shortName)?w.info.weaponName:w.info.shortName;
                         var kind=w.info.weaponPrefab && w.info.weaponPrefab.TryGetComponent<Unit>(out var round)?round.definition:null;
-                        panel.StoreShape(i,kind?kind.length:0,w.info.massPerRound>0?w.info.massPerRound:kind?kind.mass:0);
+                        StoreShape(i,kind?kind.length:0,w.info.massPerRound>0?w.info.massPerRound:kind?kind.mass:0);
                     }
                     k.active|=s==current;
                 }
@@ -1030,12 +1054,22 @@ namespace MH47
             }
         }
 
+        GlobalPosition charted;                                     // where the aircraft was when the marks were last moved
+        /// <summary>Between two scans the map glides on: the marks move by the way that the aircraft has flown since.</summary>
+        void Carry(Readings r)
+        {
+            var own=aircraft.transform.GlobalPosition();
+            float east=own.x-charted.x,north=own.z-charted.z;
+            charted=own;
+            for(int i=0;i<r.markCount;i++){r.marks[i].x-=east;r.marks[i].z-=north;}
+        }
         void SampleMap(Readings r,float now)
         {
             r.markCount=r.friends=r.hostiles=0;
             var hq=aircraft.NetworkHQ;
             if(!hq)return;
             var own=aircraft.transform.GlobalPosition();
+            charted=own;
             if(now>=nextBases)
             {
                 nextBases=now+10;

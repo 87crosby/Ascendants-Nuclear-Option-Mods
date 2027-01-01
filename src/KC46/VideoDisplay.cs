@@ -18,7 +18,7 @@ namespace KC46
         static readonly Vector3 Chin=new Vector3(0,-.62f,22.2f), Turret=new Vector3(0,-.92f,21.4f);
         // Without the KC46_BoomCamera row: under the fairing nose, the same place as that row (station 35.45, h -2.15).
         static readonly Vector3 Aft=new Vector3(0f,-2.15f,-13.25f);
-        const float Droop=14f,Field=58f,Beat=.083f,Idle=1f;         // degrees, degrees, seconds from picture to picture at work and at rest
+        const float Droop=14f,Field=58f,Beat=.03f,Idle=.1f;         // degrees, degrees, seconds from picture to picture at work and at rest
         const int Wide=InstrumentPanel.ViewW,High=InstrumentPanel.ViewH;
         // From the window in the boom fairing the contact point lies about 20 degrees down.
         internal static readonly Quaternion AftLook=Quaternion.Euler(20f,180f,0f);
@@ -351,7 +351,7 @@ namespace KC46
     {
         // For the marks in the camera picture. Both are written on the main thread only.
         internal Readings Sampled=>readings;
-        internal Tanker Refuel=>panel.tanker;
+        internal Tanker Refuel=>boomData;
         /// <summary>The player looks from the operators' station.</summary>
         internal bool Operators=>nearOperator;
     }

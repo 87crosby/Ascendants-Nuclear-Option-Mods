@@ -82,7 +82,7 @@ namespace SU57Runtime
             public SU57ScreenGrid grid = new SU57ScreenGrid(), last = new SU57ScreenGrid(); public bool everBuilt; public int quads;
         }
 
-        const float TickSeconds = .05f, LogSeconds = 10f;
+        const float TickSeconds = .015f, LogSeconds = 10f;
         static Texture2D atlas; static Material litMat, unlitMat; static string litFrom; static bool atlasFailed;
 
         Aircraft aircraft; UnitPart cockpitPart;
@@ -386,7 +386,7 @@ namespace SU57Runtime
                 if (!screensFailed && screens.Count > 0)
                 {
                     if (ticks == 0 || dead != wasDead) { foreach (var s in screens) BuildScreen(s); }
-                    else { var s = screens[screenTurn++ % screens.Count]; BuildScreen(s); }
+                    else { foreach (var s in screens) if ((screenTurn + s.page) % 2 == 0) BuildScreen(s); screenTurn++; }   // every second frame, text that stays is skipped
                 }
                 wasDead = dead; ticks++;
             }

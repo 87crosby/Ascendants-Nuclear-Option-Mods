@@ -22,7 +22,7 @@ namespace BSO1
         static readonly Vector3 Turret=NoseEye+new Vector3(0,-.15f,-1.2f),Aft=new Vector3(0,-.55f,Rig.Datum-46f);
         // Degrees. Half the field minus the droop is the upper edge of the picture: 8, half a degree under the nose.
         const float NoseField=36f,NoseDroop=10f,BellyField=62f,BellyDroop=38f;
-        const float Landing=.083f,Calm=.25f;                        // seconds from picture to picture: moving near the ground, and else
+        const float Landing=.03f,Calm=.06f;                        // seconds from picture to picture: moving near the ground, and else
         const int Wide=InstrumentPanel.FeedW,High=InstrumentPanel.FeedH;
         public TargetCam optics;
         public UnitPart nose,carrier;

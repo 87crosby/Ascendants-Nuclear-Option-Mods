@@ -12,7 +12,7 @@ namespace MH47
             const int W=170,H=104;
             int X(int c)=>5+c*174;
             int Y(int row)=>586-row*110;
-            Key(X(0),Y(0),W,H,"WEAPONS",r.armed?"ARMED":"SAFE",r.armed?1:0,Touch.Arm);
+            Told(X(0),Y(0),W,H,"WEAPONS",r.armed?"ARMED":"SAFE",r.armed?White:Amber);
             Key(X(1),Y(0),W,H,"LIGHTS",r.navLights?"ON":"OFF",r.navLights?1:0,Touch.NavLights);
             Key(X(2),Y(0),W,H,"RADAR",r.radarFitted?r.radar?"ON":"OFF":"NONE",r.radarFitted?r.radar?1:0:-1,Touch.Radar);
 

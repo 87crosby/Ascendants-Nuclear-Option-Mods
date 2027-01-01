@@ -13,7 +13,7 @@ namespace BSO1
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.bso1", "BSO-1", "0.1.1")]
+    [BepInPlugin("local.bso1", "BSO-1", "0.1.2")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin

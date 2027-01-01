@@ -9,7 +9,7 @@ namespace Ka52
     // Everything here stays on the graphics card.
     internal sealed class TargetWindow
     {
-        const float Beat=.033f;                             // seconds between two pictures on the display
+        const float Beat=.015f;                             // seconds between two pictures on the display
         const BindingFlags Any=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
         static readonly FieldInfo Native=typeof(TargetCam).GetField("cam",Any),Mode=typeof(TargetCam).GetField("currentMode",Any);
         static readonly int BaseMap=Shader.PropertyToID("_BaseMap"),Emission=Shader.PropertyToID("_EmissionMap");

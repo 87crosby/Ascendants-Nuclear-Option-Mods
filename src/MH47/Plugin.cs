@@ -15,7 +15,7 @@ namespace MH47
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.mh47", "MH-47G Chinook", "0.1.1")]
+    [BepInPlugin("local.mh47", "MH-47G Chinook", "0.1.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         const int PrefabHash=0x4D483437;                            // "MH47"

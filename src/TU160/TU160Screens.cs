@@ -37,7 +37,7 @@ namespace TU160Runtime
         UnitPart[] planParts = new UnitPart[0];
         readonly System.Diagnostics.Stopwatch screenWatch = new System.Diagnostics.Stopwatch();
         int screenTick, screenBuilds, screenFrame0 = -1, screenNext; double screenMs, screenPeak;
-        const double ScreenBudgetMs = .12;
+        const double ScreenBudgetMs = .4;
 
         void BindScreen(Transform t, string[] f)
         {
@@ -81,7 +81,7 @@ namespace TU160Runtime
                 TU160RuntimePlugin.Log.LogError("Tu-160 screens: no usable unlit vertex-colour shader (Sprites/Default, UI/Default); screens stay dark");
                 screens.Clear(); return;
             }
-            int[] every = { 1, 2, 4, 2, 2, 4 };
+            int[] every = { 1, 2, 2, 2, 2, 2 };
             for (int i = 0; i < screens.Count; i++)
             {
                 var s = screens[i];

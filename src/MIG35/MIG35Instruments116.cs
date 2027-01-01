@@ -47,7 +47,6 @@ namespace MIG35.Runtime
         MeshRenderer faces;
         Mesh mesh;
         Sheet[] sheets;
-        int turn;
         float nextLight;
         Texture2D captions;
         Material captionInk;
@@ -96,8 +95,8 @@ namespace MIG35.Runtime
             if (!shader || !shader.isSupported) shader = Shader.Find("UI/Default");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("No supported display shader");
             sheets=new[]{
-                new Sheet("centre display",InstrumentPanel.PrimaryWidth,InstrumentPanel.PrimaryHeight,.06f,shader,(p,s)=>p.Primary(s)),
-                new Sheet("annunciators",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.18f,shader,(p,s)=>p.Monitors(s))
+                new Sheet("centre display",InstrumentPanel.PrimaryWidth,InstrumentPanel.PrimaryHeight,.015f,shader,(p,s)=>p.Primary(s)),
+                new Sheet("annunciators",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.1f,shader,(p,s)=>p.Monitors(s))
             };
             // All coordinates below are measured in the authored aircraft frame. The cockpit part's
             // origin is (0, .65, 5.8). Its local origin stays fixed even after the native joints flex.
@@ -161,14 +160,7 @@ namespace MIG35.Runtime
                 }
                 if (!faces) Initialize();
                 float time=Time.time;
-                // One finished picture goes to the graphics card in a frame, the sheets in turn.
-                for (int i=0;i<sheets.Length;i++)
-                {
-                    int k=(turn+i)%sheets.Length;
-                    if (!sheets[k].Collect()) continue;
-                    turn=k+1;
-                    break;
-                }
+                foreach (var s in sheets) s.Collect();
                 FlightState now=default;
                 bool read=false;
                 foreach (var s in sheets)

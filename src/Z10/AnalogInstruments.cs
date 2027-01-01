@@ -93,7 +93,7 @@ namespace Z10
             if(press.Collect())faces.enabled=true;
             else if(nextUpdate>0 && press.Ready && !faces.enabled)faces.enabled=true;
             if(Time.unscaledTime<nextUpdate || !press.Ready)return;
-            nextUpdate=Time.unscaledTime+.066f;
+            nextUpdate=Time.unscaledTime+.03f;
             for(int i=0;i<values.Length;i++)values[i]=Reading(i);
             press.Start(texture,draw);
         }

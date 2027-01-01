@@ -14,7 +14,7 @@ namespace SU47
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.su47.berkut", "Su-47 Berkut", "0.2.1")]
+    [BepInPlugin("local.su47.berkut", "Su-47 Berkut", "0.2.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

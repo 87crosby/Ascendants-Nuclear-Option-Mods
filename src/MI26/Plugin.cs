@@ -16,7 +16,7 @@ namespace Mi26
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]      // loaded first: Mi26Cargo.ArmoryPresets waits for its operations
     public sealed class Plugin : BaseUnityPlugin
     {
-        const string PluginVersion = "0.2.2";
+        const string PluginVersion = "0.2.3";
         internal static Plugin Instance;
         internal static AircraftDefinition Definition;
         internal static AircraftDefinition Donor;

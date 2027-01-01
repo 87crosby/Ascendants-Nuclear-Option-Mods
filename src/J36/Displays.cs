@@ -17,7 +17,12 @@ namespace J36
         public UnitPart leftEngine, middleEngine, rightEngine;
         public Transform[] doors;           // main left, main right, side left, side right
         public Quaternion[] shut;
-        readonly InstrumentPanel.Engine[] readings = new InstrumentPanel.Engine[3];
+        // Both faces can show the same page. Each has its own values, because one may still be drawn while the other is read.
+        readonly InstrumentPanel.Engine[][] engines={new InstrumentPanel.Engine[3],new InstrumentPanel.Engine[3]};
+        readonly byte[][] marks=new byte[2][];
+        int face;
+        /// <summary>Seconds between two drawings of a page: flight with every frame.</summary>
+        static float Beat(int page)=>page==0?.015f:.03f;
         int leftPage, rightPage=1, brightness, focus=-1, tab=-1;
         internal bool VideoFocus=>focus==2;
         internal float Gain=>brightness==0?1f:brightness==1?.47f:.19f;
@@ -26,9 +31,9 @@ namespace J36
         Aircraft aircraft;
         Texture2D primaryTex, systemsTex;
         Material primaryMat, systemsMat;
-        float next;
-        bool turn;
-        PagePress press;
+        readonly float[] due=new float[2];                          // when the left and the right face want their next page
+        float lampAt;
+        PagePress[] press;                                          // one for each face: both are drawn at the same time
         Weathering finish;
         const int W=InstrumentPanel.Width,H=InstrumentPanel.Height;
         static readonly Color32 Dead=new Color32(3,6,7,255);
@@ -111,7 +116,7 @@ namespace J36
                 Input.GetKey(KeyCode.RightControl) && !DynamicMap.mapMaximized && !RadialMenuMain.IsInUse();
             int direct=-1;
             int aim=armed?Aimed(out direct):-1;
-            if(focus!=aim || tab!=direct){focus=aim;tab=direct;next=0;}
+            if(focus!=aim || tab!=direct){focus=aim;tab=direct;due[0]=due[1]=0;}
             if(!armed)return;
             int command=Input.GetKeyDown(KeyCode.Alpha1)?0:Input.GetKeyDown(KeyCode.Alpha2)?1:
                 Input.GetKeyDown(KeyCode.Alpha3)?2:Input.GetKeyDown(KeyCode.Alpha0)?3:-1;
@@ -131,7 +136,7 @@ namespace J36
             if(command==3){leftPage=0;rightPage=1;brightness=0;}
             if(command>=4 && command<7)leftPage=command-4;
             if(command>=7)rightPage=command-7;
-            next=0;
+            due[0]=due[1]=0;
         }
 
         void Update()
@@ -140,29 +145,29 @@ namespace J36
                 !GameManager.GetLocalAircraft(out var local) || local != aircraft) return;
             bool online = aircraft.cockpit && !aircraft.cockpit.IsDetached() && aircraft.cockpit.hitPoints > 0;
             Keys(online);
-            press ??= new PagePress();
-            press.Collect();
-            if(Time.unscaledTime<next || !press.Ready)return;
-            next=Time.unscaledTime+.033f;
-            var level=NetworkSceneSingleton<LevelInfo>.i;
-            if(finish && level)finish.Backlight(level.timeOfDay);
-            // One face per tick, each about fifteen times a second. The values
+            press ??= new[]{new PagePress(),new PagePress()};
+            foreach(var p in press)p.Collect();
+            float now=Time.unscaledTime;
+            bool left=now>=due[0] && press[0].Ready,right=now>=due[1] && press[1].Ready;
+            if(!left && !right)return;
+            if(now>=lampAt){lampAt=now+.033f;var level=NetworkSceneSingleton<LevelInfo>.i;if(finish && level)finish.Backlight(level.timeOfDay);}
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn=!turn;
-            if (!turn && primary && !primaryMat)
+            if (left && primary && !primaryMat)
             {
                 Connect(primary, out primaryTex, out primaryMat);
             }
-            if (turn && systems && !systemsMat)
+            if (right && systems && !systemsMat)
             {
                 Connect(systems, out systemsTex, out systemsMat);
             }
-            if(!turn && primary && primaryTex)Draw(primaryTex,primaryMat,leftPage,online,focus==0);
-            if(turn && systems && systemsTex)Draw(systemsTex,systemsMat,rightPage,online,focus==1);
+            if (left && primary && primaryTex)Draw(0,primaryTex,primaryMat,leftPage,online,focus==0);
+            if (right && systems && systemsTex)Draw(1,systemsTex,systemsMat,rightPage,online,focus==1);
         }
 
-        void Draw(Texture2D tex,Material mat,int page,bool online,bool selected)
+        void Draw(int side,Texture2D tex,Material mat,int page,bool online,bool selected)
         {
+            face=side;
             Action<InstrumentPanel> draw;
             if(!online)draw=Blank;
             else if(page==0)draw=FlightPage();
@@ -183,7 +188,8 @@ namespace J36
             }
             if(mat.HasProperty("_EmissionColor"))
                 mat.SetColor("_EmissionColor",Color.white*(Gain*(selected?.92f:.74f)));
-            press.Start(tex,draw);
+            due[side]=Time.unscaledTime+Beat(page);
+            press[side].Start(tex,draw);
         }
 
         Action<InstrumentPanel> FlightPage()
@@ -211,7 +217,6 @@ namespace J36
         // The diagram groups adjacent J36 parts into separate zones. The
         // three inherited tail sections carry the centre engine.
         Dictionary<UnitPart, Zone> zones;
-        byte[] severity;
 
         static Zone Group(string key)
         {
@@ -245,9 +250,10 @@ namespace J36
 
         Action<InstrumentPanel> SystemsPage()
         {
+            var readings=engines[face];
             int lost = 0, damaged = 0;
             zones ??= new Dictionary<UnitPart, Zone>(36);
-            severity ??= new byte[(int)Zone.Count];
+            var severity = marks[face] ??= new byte[(int)Zone.Count];
             Array.Clear(severity, 0, severity.Length);
             var parts = aircraft.GetAllParts();
             if (parts != null)

@@ -15,7 +15,7 @@ namespace B36M
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.b36m", "B-36M", "0.4.4")]
+    [BepInPlugin("local.b36m", "B-36M", "0.4.5")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

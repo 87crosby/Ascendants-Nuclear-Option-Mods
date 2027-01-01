@@ -9,7 +9,7 @@ namespace Y20Runtime
         public const string PluginGuid = "y20.runtime";
         public const string PluginName = "Y20.Runtime";
         /// <summary>0.1.6 pairs the detailed flight deck with phosphor displays and worn engraving.</summary>
-        public const string PluginVersion = "0.2.4";
+        public const string PluginVersion = "0.2.5";
         public const string HarmonyId = "y20.runtime";
         public const string DefinitionKey = Y20Names.DefinitionKey;
         /// <summary>Blueprinter GUID (skill runtime-companion.md "Plugin shape").</summary>

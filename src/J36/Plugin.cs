@@ -14,7 +14,7 @@ namespace J36
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.j36", "J-36", "0.3.1")]
+    [BepInPlugin("local.j36", "J-36", "0.3.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

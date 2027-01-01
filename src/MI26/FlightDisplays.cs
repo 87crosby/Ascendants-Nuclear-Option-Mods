@@ -43,10 +43,11 @@ namespace Mi26
         Mi26Cockpit.LightMode lastMode = Mi26Cockpit.LightMode.Day;
         readonly MfdData data = new MfdData();
         const int Detail = 3;                                // drawn pixels per contract pixel (192 x 256)
-        PagePress press;
+        PagePress[] press;                                   // one for each screen: all of them can be drawn at the same time
+        float nextCheck, nextMass;
         // A selected target appears on the navigation display of either pilot's side that has one. The position data stay below it.
         readonly TargetWindow target = new TargetWindow();
-        int job = -1, feedWidth, feedHeight;
+        int feedWidth, feedHeight;
         bool framed, ordered;
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
         readonly HashSet<Rigidbody> seenRb = new HashSet<Rigidbody>();
@@ -135,9 +136,15 @@ namespace Mi26
         void Update()
         {
             if (!aircraft) return;
-            if (press != null && press.Collect() && job >= 0 && screens[job].page == "ND") framed = ordered;
+            bool busy = false;
+            for (int i = 0; press != null && i < press.Length; i++)
+            {
+                if (press[i] == null) continue;
+                if (press[i].Collect() && screens[i].page == "ND") framed = ordered;
+                busy |= !press[i].Ready;
+            }
             Watch();
-            if (Time.unscaledTime < next || (press != null && !press.Ready) || !GameManager.GetLocalAircraft(out var local) ||
+            if (Time.unscaledTime < next || busy || !GameManager.GetLocalAircraft(out var local) ||
                 local != aircraft || CameraStateManager.cameraMode != CameraMode.cockpit) return;
             if ((screens == null || BoundCount < Wanted) && Time.unscaledTime >= nextRetry)
             {
@@ -145,13 +152,12 @@ namespace Mi26
                 EnsureScreens(PartRenderers);
             }
             if (screens == null || screens.Length == 0) return;
-            // F5-7: the 5 screens are staggered, one screen per tick at refreshHz x n, so each screen still redraws at
-            // refreshHz but one frame carries 1/n of the cost; the snapshot is sampled once per cycle.
+            // The screens of one cycle are drawn side by side from one snapshot, which stays as it is until all of them are finished.
+            // The flight pages follow every frame, the others every second one.
             int n = screens.Length;
-            next = Time.unscaledTime + 1f / (Mathf.Max(1f, refreshHz) * n);
+            next = Time.unscaledTime + .015f;
             try
             {
-                if (cursor % n != 0) { int k = cursor % n; Draw(screens[k], k, lastMode); cursor = (cursor + 1) % n; return; }
                 // Bound lazily from Unit.partLookup (B2-FIXLIST item 3): Start runs after OnStartClient flattened the tree.
                 if (bind == null || bind.Empty) bind = Mi26Cockpit.Bind(aircraft);
                 if (condition == null)
@@ -160,14 +166,19 @@ namespace Mi26
                     if (parts == null || parts.Count == 0) return;
                     condition = new CockpitCondition(aircraft, parts, bind.Shafts);
                 }
-                condition.Read();
-                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                if (Time.unscaledTime >= nextCheck)
+                {
+                    nextCheck = Time.unscaledTime + .03f;
+                    condition.Read();
+                    Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                    lastMode = Mi26Cockpit.CurrentLightMode();
+                    Mi26Cockpit.LightPlacards(lastMode, LeftOnline);
+                }
                 Collect();
-                var mode = Mi26Cockpit.CurrentLightMode();
-                lastMode = mode;
-                Mi26Cockpit.LightPlacards(mode, LeftOnline);
-                Draw(screens[0], 0, mode);
-                cursor = 1 % n;
+                data.Nvg = lastMode == Mi26Cockpit.LightMode.Nvg;
+                cursor = (cursor + 1) % 2;
+                for (int k = 0; k < n; k++)
+                    if (screens[k] != null && (screens[k].page == "PFD" || k % 2 == cursor || !screens[k].material)) Draw(screens[k], k, lastMode);
             }
             catch (Exception e) { CargoLog.Error("FlightDisplays.Update", e); enabled = false; }
         }
@@ -279,17 +290,21 @@ namespace Mi26
                 s.Ammo = st.Ammo; s.Full = st.FullAmmo;
             }
             // Gross weight + CG (art Y, forward +) from the live rigidbodies of every attached part.
-            float mass = 0f; Vector3 moment = Vector3.zero;
-            seenRb.Clear();
-            foreach (var part in aircraft.GetAllParts())
+            if (Time.unscaledTime >= nextMass)
             {
-                if (!part || part.IsDetached() || !part.rb || !seenRb.Add(part.rb)) continue;
-                mass += part.rb.mass; moment += part.rb.worldCenterOfMass * part.rb.mass;
+                nextMass = Time.unscaledTime + .25f;
+                float mass = 0f; Vector3 moment = Vector3.zero;
+                seenRb.Clear();
+                foreach (var part in aircraft.GetAllParts())
+                {
+                    if (!part || part.IsDetached() || !part.rb || !seenRb.Add(part.rb)) continue;
+                    mass += part.rb.mass; moment += part.rb.worldCenterOfMass * part.rb.mass;
+                }
+                data.GrossKg = mass;
+                data.CgY = mass > 0f ? CargoContract.Art(t.InverseTransformPoint(moment / mass)).y : 0f;
+                var band = CargoContract.CgBand;
+                data.CgMin = band.x; data.CgMax = band.y;
             }
-            data.GrossKg = mass;
-            data.CgY = mass > 0f ? CargoContract.Art(t.InverseTransformPoint(moment / mass)).y : 0f;
-            var band = CargoContract.CgBand;
-            data.CgMin = band.x; data.CgMax = band.y;
 
             // ND: nearest friendly airbase as HOME (the game has no player nav waypoint; DynamicMap waypoints command units).
             if (Time.unscaledTime >= nextSlow)
@@ -335,24 +350,23 @@ namespace Mi26
         void Draw(Screen s, int index, Mi26Cockpit.LightMode mode)
         {
             if (s == null || s.renderers == null || s.renderers.Length == 0 || !s.renderers[0]) return;
-            if (!s.material) Init(s);
+            if (!s.material) Init(s, index);
             if ((int)mode != s.appliedMode) { Mi26Cockpit.ApplyEmission(s.material, mode, Mi26Cockpit.Surface.Mfd); s.appliedMode = (int)mode; }
             bool online = s.id != null && s.id.StartsWith("R") ? RightOnline : LeftOnline;
-            if (index == 0) data.Nvg = mode == Mi26Cockpit.LightMode.Nvg;
             string page = s.page;
-            job = index;
             if (page == "ND")
             {
                 ordered = online && feedWidth > 0;
                 if (ordered) { page = target.Landing ? "LANDING" : "TARGET"; data.CamW = feedWidth; data.CamH = feedHeight; }
             }
-            press.Start(s.texture, online ? p => p.Page(page, data, index) : Dark);
+            press[index].Start(s.texture, online ? p => p.Page(page, data, index) : Dark);
         }
 
-        void Init(Screen s)
+        void Init(Screen s, int index)
         {
-            if (press == null) press = new PagePress(new InstrumentPanel(Mathf.Max(16, s.width) * Detail, Mathf.Max(16, s.height) * Detail));
-            s.texture = press.Sheet("Mi26_MFD_" + s.id);
+            press ??= new PagePress[screens.Length];
+            press[index] ??= new PagePress(new InstrumentPanel(Mathf.Max(16, s.width) * Detail, Mathf.Max(16, s.height) * Detail));
+            s.texture = press[index].Sheet("Mi26_MFD_" + s.id);
             var initMode = Mi26Cockpit.CurrentLightMode();
             s.material = CabinScreens.Material(s.renderers[0], s.texture, Mi26Cockpit.EmissionFor(Mi26Cockpit.LightMode.Day, Mi26Cockpit.Surface.Mfd));
             s.material.name = "Mi26_MFD_" + s.id;

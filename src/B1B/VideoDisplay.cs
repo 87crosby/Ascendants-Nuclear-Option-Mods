@@ -12,7 +12,7 @@ namespace B1B
     {
         // Aircraft frame, metres. The keel is .47 m below the axis at the chin (Design/CONTRACT.md: y = h, z = 24.4 - s).
         static readonly Vector3 Chin=new Vector3(0,-.62f,22.2f), Turret=new Vector3(0,-.92f,21.4f),Astern=new Vector3(0,-.55f,-18.5f);
-        const float Droop=14f,Field=42f,Beat=.083f;                 // degrees, degrees, seconds
+        const float Droop=14f,Field=42f;                            // degrees, degrees
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
         public TargetCam optics;
         public UnitPart nose;
@@ -69,7 +69,7 @@ namespace B1B
             if(!feed && aircraft.targetCam)feed=Fields.Get<Camera>(aircraft.targetCam,"cam");
             native=feed && feed.isActiveAndEnabled && feed.targetTexture && feed.targetTexture.IsCreated();
             if(native || Time.unscaledTime<next || !Camera.main)return;
-            next=Time.unscaledTime+Beat;
+            next=Time.unscaledTime+(Time.smoothDeltaTime<.019f?.015f:.03f);
             Prepare();
             standby.CopyFrom(Camera.main);
             standby.enabled=false;

@@ -15,7 +15,7 @@ namespace FS72
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
 
-    [BepInPlugin("local.fs72.gyrfalcon", "FS-72 Gyrfalcon", "0.4.1")]
+    [BepInPlugin("local.fs72.gyrfalcon", "FS-72 Gyrfalcon", "0.4.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

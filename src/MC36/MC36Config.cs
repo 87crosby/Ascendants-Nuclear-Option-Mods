@@ -19,7 +19,7 @@ namespace MC36Runtime
         // ======================================================================================================
         public const string PluginGuid = "mc36.runtime";        // runtime.assembly.BepInPlugin.GUID
         public const string PluginName = "MC36.Runtime";        // assembly name (runtime.assembly.name)
-        public const string PluginVersion = "0.9.2";            // runtime release (not in design.json); printed at load for the per-run check
+        public const string PluginVersion = "0.9.3";            // runtime release (not in design.json); printed at load for the per-run check
         public const string HarmonyId = "mc36.runtime";         // runtime.assembly.harmony_id
         public const string DefinitionKey = MC36Names.DefinitionKey; // runtime.assembly.gate: UnitDefinition.jsonKey == "MC36"
         public const string BlueprinterGuid = "com.nikkorap.blueprinter"; // skill runtime-companion.md "Plugin shape"

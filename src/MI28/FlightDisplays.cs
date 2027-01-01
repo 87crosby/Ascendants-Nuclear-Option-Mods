@@ -20,13 +20,13 @@ namespace Mi28
         public string Annunciation { get; private set; } = "";
         const int W = 960, H = 720;
         InstrumentPanel panel;
-        PagePress press;
+        PagePress press, second;            // one for each sheet: both are drawn at the same time
         Texture2D leftTex, rightTex;
         Material leftMat, rightMat;
-        readonly byte[] zones = new byte[10];
+        readonly byte[] zones = new byte[10], zonesRight = new byte[10];
         int feedWidth, feedHeight;
-        float next;
-        bool turn;
+        readonly float[] due = new float[2];
+        float checkAt;
         MeshRenderer video;
         Material videoMat;
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
@@ -48,34 +48,38 @@ namespace Mi28
                 HideVideo();
                 return;
             }
-            press?.Collect();
-            if (Time.unscaledTime < next || press != null && !press.Ready) return;
-            next = Time.unscaledTime + .033f;
+            press?.Collect(); second?.Collect();
+            float now = Time.unscaledTime;
+            bool one = now >= due[0] && (press == null || press.Ready), two = now >= due[1] && (second == null || second.Ready);
+            if (!one && !two) return;
             if (condition == null)
             {
                 var parts = aircraft.GetAllParts();
                 if (parts == null || parts.Count == 0) return;
                 condition = new CockpitCondition(aircraft, parts, shafts);
-                panel = new InstrumentPanel(W, H);
-                press = new PagePress(panel);
+                press = new PagePress(new InstrumentPanel(W, H));
+                second = new PagePress(panel = new InstrumentPanel(W, H));
                 if (left) leftMat = CabinScreens.Material(left, leftTex = press.Sheet("Mi28_Left"), .74f);
                 if (right) rightMat = CabinScreens.Material(right, rightTex = press.Sheet("Mi28_Right"), .74f);
             }
-            condition.Read();
-            Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
-            Letters.Light(lettering, LeftOnline);
+            if (now >= checkAt)
+            {
+                checkAt = now + .03f;
+                condition.Read();
+                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                Letters.Light(lettering, LeftOnline);
+            }
             if (right) SyncVideo(); else HideVideo();
-            // One screen per tick, each about fifteen times a second. The values
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn = !turn;
-            var texture = turn ? leftTex : rightTex;
-            if (texture) press.Start(texture, Page(turn));
+            if (one && leftTex) { due[0] = now + .015f; press.Start(leftTex, Page(true)); }
+            if (two && rightTex) { due[1] = now + .03f; second.Start(rightTex, Page(false)); }
         }
 
         Action<InstrumentPanel> Page(bool primary)
         {
             if (primary ? !LeftOnline : !RightOnline) return Dark;
-            var a = new Readings { zones = zones, camW = feedWidth, camH = feedHeight };
+            var a = new Readings { zones = primary ? zones : zonesRight, camW = feedWidth, camH = feedHeight };
             CabinScreens.Read(aircraft, ref a);
             CabinScreens.Read(shafts, turbines, ref a);
             a.tail = tail ? tail.GetRPM() : 0;

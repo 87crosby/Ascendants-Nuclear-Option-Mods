@@ -144,7 +144,7 @@ namespace Mi26
             if (!faces || !aircraft) return;
             bool drawn = press != null && press.Collect();
             if (!drawn && Time.unscaledTime < nextUpdate) return;
-            nextUpdate = Time.unscaledTime + 1f / Mathf.Max(1f, Mi26Constants.Cockpit.RefreshHz * 2f);
+            nextUpdate = Time.unscaledTime + .03f;
             bool visible = CameraStateManager.cameraMode == CameraMode.cockpit && GameManager.GetLocalAircraft(out var local) && local == aircraft;
             if (!visible) { faces.enabled = false; if (flood) flood.enabled = false; return; }
             if (drawn || (texture && nextDraw > 0f && press.Ready)) faces.enabled = true;     // shown with the first finished drawing
@@ -170,7 +170,7 @@ namespace Mi26
                     if (flood) flood.enabled = mode == Mi26Cockpit.LightMode.Night;
                 }
                 if (!press.Ready || Time.unscaledTime < nextDraw) return;
-                nextDraw = Time.unscaledTime + 1f / Mathf.Max(1f, Mi26Constants.Cockpit.RefreshHz * 2f);
+                nextDraw = Time.unscaledTime + .03f;
                 var t = aircraft.transform;
                 attitude.pitch = -Mathf.DeltaAngle(0f, t.eulerAngles.x);
                 attitude.bank = -Mathf.DeltaAngle(0f, t.eulerAngles.z);

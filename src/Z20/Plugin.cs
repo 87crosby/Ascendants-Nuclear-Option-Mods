@@ -15,7 +15,7 @@ namespace Z20
     [BepInPlugin("local.z20.aircraft", "Z-20T", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.1.1";
+        internal const string Version = "0.1.2";
         internal static Plugin Instance;
         internal static AircraftDefinition Definition;
         internal static AircraftDefinition Donor;

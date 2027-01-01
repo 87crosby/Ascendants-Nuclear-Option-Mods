@@ -24,15 +24,15 @@ namespace Z9
         public string Annunciation { get; private set; } = "";
         const int W = 960, H = 720;
         InstrumentPanel panel;
-        PagePress press;
+        PagePress press, second, third;     // one for each sheet: all are drawn at the same time
         Texture2D leftTex, rightTex, systemsTex;
         Material leftMat, rightMat, systemsMat, wheelMat;
         LandingGear.GearState wheelState = (LandingGear.GearState)(-1);
         bool wheelPower;
-        readonly byte[] zones = new byte[10];
+        readonly byte[] zones = new byte[10], zonesRight = new byte[10], zonesSystems = new byte[10];
         int feedWidth, feedHeight;
-        float next;
-        int turn;
+        readonly float[] due = new float[3];
+        float checkAt;
         MeshRenderer video;
         Material videoMat;
         static readonly Action<InstrumentPanel> Dark = p => p.Blank();
@@ -67,16 +67,19 @@ namespace Z9
                 HideVideo();
                 return;
             }
-            press?.Collect();
-            if (Time.unscaledTime < next || press != null && !press.Ready) return;
-            next = Time.unscaledTime + .025f;
+            press?.Collect(); second?.Collect(); third?.Collect();
+            float now = Time.unscaledTime;
+            bool one = now >= due[0] && (press == null || press.Ready), two = now >= due[1] && (second == null || second.Ready),
+                three = now >= due[2] && (third == null || third.Ready);
+            if (!one && !two && !three) return;
             if (condition == null)
             {
                 var parts = aircraft.GetAllParts();
                 if (parts == null || parts.Count == 0) return;
                 condition = new CockpitCondition(aircraft, parts, shafts);
-                panel = new InstrumentPanel(W, H);
-                press = new PagePress(panel);
+                press = new PagePress(new InstrumentPanel(W, H));
+                second = new PagePress(panel = new InstrumentPanel(W, H));
+                third = new PagePress(new InstrumentPanel(W, H));
                 if (left) leftMat = CabinScreens.Material(left, leftTex = press.Sheet("Z9_Left"), .74f);
                 foreach (var r in leftRepeats) if (r) r.sharedMaterial = leftMat;
                 if (right) rightMat = CabinScreens.Material(right, rightTex = press.Sheet("Z9_Right"), .74f);
@@ -85,22 +88,26 @@ namespace Z9
                     else if (systemsMat) r.sharedMaterial = systemsMat;
                     else systemsMat = CabinScreens.Material(r, systemsTex = press.Sheet("Z9_Systems"), .74f);
             }
-            condition.Read();
-            Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
-            Letters.Light(lettering, LeftOnline);
+            if (now >= checkAt)
+            {
+                checkAt = now + .03f;
+                condition.Read();
+                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                Letters.Light(lettering, LeftOnline);
+            }
             WheelLights();
             if (right) SyncVideo(); else HideVideo();
-            // One page per tick, each about thirteen times a second. The values
+            // The flight page follows every frame, the others thirty times a second. The values
             // are read here and drawn on a worker until the next collection.
-            turn = (turn + 1) % 3;
-            var texture = turn == 0 ? leftTex : turn == 1 ? rightTex : systemsTex;
-            if (texture) press.Start(texture, Page(turn == 0, turn == 1));
+            if (one && leftTex) { due[0] = now + .015f; press.Start(leftTex, Page(true, false)); }
+            if (two && rightTex) { due[1] = now + .03f; second.Start(rightTex, Page(false, true)); }
+            if (three && systemsTex) { due[2] = now + .03f; third.Start(systemsTex, Page(false, false)); }
         }
 
         Action<InstrumentPanel> Page(bool primary, bool camera)
         {
             if (primary ? !LeftOnline : !RightOnline) return Dark;
-            var a = new Readings { zones = zones, camW = feedWidth, camH = feedHeight };
+            var a = new Readings { zones = primary ? zones : camera ? zonesRight : zonesSystems, camW = feedWidth, camH = feedHeight };
             CabinScreens.Read(aircraft, ref a);
             CabinScreens.Read(shafts, turbines, ref a);
             a.tail = tail ? tail.GetRPM() * Airframe.TailVisualRpm / Airframe.TailRpm : 0;

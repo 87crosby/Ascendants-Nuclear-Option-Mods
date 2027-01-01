@@ -723,7 +723,7 @@ namespace Y20Runtime
                     footR.localPosition=footRRest+Vector3.forward*delta;
                 }
                 InputStep();
-                if(Time.time>=refresh){ refresh=Time.time+.05f; Refresh(); }
+                if(Time.time>=refresh){ refresh=Time.time+.03f; Refresh(); }
             }
             catch(Exception e)
             {

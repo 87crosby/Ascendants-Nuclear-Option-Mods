@@ -85,15 +85,16 @@ namespace J20Runtime
         {
             public string id; public int page; public MeshRenderer renderer;
             public Material originalMat, material; public Texture2D texture;
-            public J20ScreenGrid grid = new J20ScreenGrid(), last = new J20ScreenGrid();
-            public bool everBuilt, imperial; public int lastGear, lastHeading;
+            // the page in work: its own canvas, its own copy of the readings and the smaller pictures for a slanting view
+            public PageWorker press; public readonly J20GlassDisplay canvas = new J20GlassDisplay(); public readonly J20ScreenData seen = new J20ScreenData();
+            public readonly uint[][] smaller = J20GlassDisplay.Levels();
+            public bool everBuilt, dirty = true; public float due;
             public ShadowCastingMode shadows; public bool receive;
         }
 
-        const float TickSeconds = .05f, LogSeconds = 10f;
+        const float TickSeconds = .015f, LogSeconds = 10f;
         static Material litMat, unlitMat;
         static string litFrom;
-        J20GlassDisplay display;
         J20Lettering lettering;
         bool visibleLastTick;
         float retryAt;
@@ -105,7 +106,7 @@ namespace J20Runtime
         readonly IEngine[] engines = new IEngine[2];
         readonly Action[] failHandlers = new Action[2];
         string[] partKeys = new string[0]; UnitPart[] parts = new UnitPart[0];
-        float nextTick, nextLog, gMax; int screenTurn, ticks; bool wasDead, screensFailed, dialsFailed;
+        float nextTick, nextLog, gMax; int ticks; bool wasDead, screensFailed, dialsFailed;
         // per-frame work buffers (no allocation after bind)
         Vector3[] av; Vector2[] auv; Vector3[] an; Vector4[] at;
         readonly Stopwatch watch = new Stopwatch(); double costMs, peakMs; int costFrames;
@@ -344,7 +345,10 @@ namespace J20Runtime
         // ------------------------------------------------------------------ update
         void Update()
         {
-            if (!aircraft || Time.time < nextTick) return;
+            if (!aircraft) return;
+            if (!screensFailed && screens.Count > 0)
+                try { ShowScreens(); } catch (Exception e) { ScreensFail("stopped", e); }
+            if (Time.time < nextTick) return;
             nextTick = Time.time + TickSeconds;
             if (!CockpitDrawn()) { visibleLastTick=false; return; }
             watch.Reset(); watch.Start();
@@ -356,8 +360,11 @@ namespace J20Runtime
                 lettering?.Tick(dead);
                 if (!screensFailed && screens.Count > 0)
                 {
-                    if (!visibleLastTick || dead != wasDead) { foreach (var s in screens) BuildScreen(s); }
-                    else { var s = screens[screenTurn++ % screens.Count]; BuildScreen(s); }
+                    foreach (var s in screens)
+                    {
+                        if (!visibleLastTick || dead != wasDead) s.dirty = true;
+                        if (s.dirty || Time.time >= s.due) BuildScreen(s);
+                    }
                 }
                 wasDead = dead; visibleLastTick = true; ticks++;
             }
@@ -466,26 +473,39 @@ namespace J20Runtime
 
         void BuildScreen(Screen s)
         {
-            if (!s.renderer || !s.material) return;
+            if (!s.renderer || !s.material || s.press != null && !s.press.Ready) return;    // still in work, comes next
             if (!s.texture)
             {
                 s.texture = new Texture2D(J20GlassDisplay.Width,J20GlassDisplay.Height,TextureFormat.RGBA32,true,false)
                 { name="J20_" + s.id + "_Display", filterMode=FilterMode.Trilinear, anisoLevel=4, wrapMode=TextureWrapMode.Clamp };
+                s.canvas.Draw(s.page, null); s.canvas.Shrink(s.smaller); Upload(s);      // dark until the first drawing is there
                 foreach(var key in new[]{ "_BaseMap", "_MainTex", "_EmissionMap" })
                     if(s.material.HasProperty(key))s.material.SetTexture(key,s.texture);
                 s.renderer.sharedMaterial=s.material;
             }
-            J20ScreenPages.Draw(s.grid, s.page, s.id, data);
-            int heading=Mathf.RoundToInt(data.HeadingDeg);
-            if(s.everBuilt && data.Imperial==s.imperial && s.lastGear==data.Gear && (s.page==J20ScreenPages.Sys || s.lastHeading==heading)
-                && J20CockpitLogic.SameGrid(s.grid, s.last))return;
-            Array.Copy(s.grid.Ch, s.last.Ch, s.grid.Ch.Length); Array.Copy(s.grid.Col, s.last.Col, s.grid.Col.Length);
-            if(display==null)display=new J20GlassDisplay();
-            display.Draw(s.page,data);
-            s.texture.SetPixelData(display.Pixels,0);
-            s.texture.Apply(true,false);
-            s.imperial=data.Imperial; s.lastGear=data.Gear; s.lastHeading=heading;
-            s.everBuilt=true;
+            if (s.press == null) s.press = new PageWorker(() => { s.canvas.Draw(s.page, s.seen); s.canvas.Shrink(s.smaller); });
+            Snapshot<J20ScreenData>.Copy(data, s.seen);
+            s.due = Time.time + (s.page == J20ScreenPages.Sys ? .05f : .015f);
+            s.dirty = false;
+            s.press.Start();
+        }
+
+        /// <summary>Puts the finished pages on their screens.</summary>
+        void ShowScreens()
+        {
+            foreach (var s in screens)
+            {
+                if (s.press == null || !s.press.Finished() || !s.texture) continue;
+                Upload(s);
+                s.everBuilt = true;
+            }
+        }
+
+        static void Upload(Screen s)
+        {
+            s.texture.SetPixelData(s.canvas.Pixels, 0);
+            for (int i = 0; i < s.smaller.Length; i++) s.texture.SetPixelData(s.smaller[i], i + 1);
+            s.texture.Apply(false, false);
         }
 
         // ------------------------------------------------------------------ failure, log, teardown
@@ -509,7 +529,6 @@ namespace J20Runtime
                 if(s.material)Destroy(s.material);
                 if(s.texture)Destroy(s.texture);
             }
-            display=null;
         }
 
         void RestoreDials()

@@ -299,8 +299,8 @@ namespace SU34Runtime
         // designed face of each page (its first FaceSizes pair): the aspect used when a caller passes no face size
         internal static float DesignW(int page) => FaceSizes[page][0];
         internal static float DesignH(int page) => FaceSizes[page][1];
-        // build every N-th 20 Hz tick: attitude 20 Hz (PFD, pilot STBYCAS), ND / ENG / PED / WSO STBY 10 Hz, CAS / DMG 5 Hz
-        internal static readonly int[] Every = { 1, 2, 4, 2, 4, 2, 2, 1 };
+        // build every N-th tick (a tick is a frame, at most 60 a second): attitude 60 Hz, ND / ENG / PED / STBY / DMG / CAS 30 Hz
+        internal static readonly int[] Every = { 1, 2, 2, 2, 2, 2, 2, 1 };
         internal const float MfdH = 160f, MfdW = 200f, CasH = 34f, StbyW = 95f, StbyH = 85f;
 
         internal static int PageOf(string name) { for (int i = 0; i < Count; i++) if (string.Equals(Names[i], name, StringComparison.OrdinalIgnoreCase)) return i; return -1; }

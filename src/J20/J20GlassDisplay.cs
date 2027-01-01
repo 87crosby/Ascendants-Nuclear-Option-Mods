@@ -140,6 +140,8 @@ namespace J20Runtime
                 }
             }
         }
+        // Two pages may meet a new letter at the same time, and they share one stencil.
+        static Mask Cut(char c,int size){lock(masks)return masks[size,c]??(masks[size,c]=new Mask(c,size));}
         void Glyph(char c,float x,float y,float h,uint color)
         {
             int px=(int)(x+.5f),py=(int)(y+.5f),size=Min(35,Max(1,(int)(h+.5f)));
@@ -147,7 +149,7 @@ namespace J20Runtime
             if(px-size/2-2<x0||px+size/2+2>=x1||py-size*.6f-2<y0||py+size*.6f+2>=y1){
                 Outline(c,x,y,h,color);return;
             }
-            var mask=masks[size,c]??(masks[size,c]=new Mask(c,size));
+            var mask=masks[size,c]??Cut(c,size);
             int origin=Index(px,py);
             var offsets=mask.offsets;var alpha=mask.alpha;
             for(int i=0;i<offsets.Length;i++){
@@ -232,6 +234,37 @@ namespace J20Runtime
             Line(x-11,y+7,x-11,y+3,6,ink);Line(x+11,y+7,x+11,y+3,6,ink);
             Line(x,y-8,x,y-5,6,ink);Line(x,y-4,x,y+2,2,ink);Line(x-10,y+2,x+10,y+2,2,ink);
             Label(x+23,y,small?16:18,state==1?"DN":state==2?"TR":state==0?"UP":"--",ink,0);
+        }
+        /// <summary>Room for the smaller pictures of the texture, each half the size of the one before.</summary>
+        public static uint[][] Levels()
+        {
+            int w=Width,h=Height,count=0;
+            for(int side=Max(w,h);side>1;side>>=1)count++;
+            var levels=new uint[count][];
+            for(int i=0;i<count;i++){w=Max(1,w>>1);h=Max(1,h>>1);levels[i]=new uint[w*h];}
+            return levels;
+        }
+        /// <summary>Fills them: the average of each two by two block, two channels at a time.</summary>
+        public void Shrink(uint[][] levels)
+        {
+            const uint mask=0x00ff00ff,half=0x00020002;
+            var from=Pixels;int w=Width,h=Height;
+            foreach(var to in levels)
+            {
+                int nw=Max(1,w>>1),nh=Max(1,h>>1),right=w>1?1:0,up=h>1?w:0;
+                for(int y=0;y<nh;y++)
+                {
+                    int i=2*y*w,o=y*nw;
+                    for(int x=0;x<nw;x++,i+=2)
+                    {
+                        uint a=from[i],b=from[i+right],c=from[i+up],d=from[i+up+right];
+                        uint low=(((a&mask)+(b&mask)+(c&mask)+(d&mask)+half)>>2)&mask;
+                        uint high=((((a>>8)&mask)+((b>>8)&mask)+((c>>8)&mask)+((d>>8)&mask)+half)>>2)&mask;
+                        to[o+x]=low|(high<<8);
+                    }
+                }
+                from=to;w=nw;h=nh;
+            }
         }
         public void Draw(int page,J20ScreenData d)
         {

@@ -175,9 +175,9 @@ namespace MIG31.Runtime
         void LateUpdate()
         {
             if(!ready||Time.time<nextRefresh)return;
-            // PolishPerf086: skip 20 Hz dynamic mesh rebuilds on distant AI MiG-31s.
+            // PolishPerf086: skip dynamic mesh rebuilds on distant AI MiG-31s.
             if(!CockpitObservable()){nextRefresh=Time.time+.25f;return;}
-            nextRefresh=Time.time+.05f;Refresh();
+            nextRefresh=Time.time+.015f;Refresh();
         }
         bool EngineValid(int i)
         {

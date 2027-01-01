@@ -257,7 +257,7 @@ namespace TU160Runtime
         {
             if (ready) PumpScreens();
             if (!ready || Time.time < nextRefresh) return;
-            nextRefresh = Time.time + .05f;
+            nextRefresh = Time.time + .015f;
             bool log = (logEnv || (logConfig != null && logConfig.Value)) && Time.time >= nextLog;
             if (!(probe && probe.enabled) && !log) return;      // cockpit set not drawn (exterior view, other aircraft)
             try { Refresh(); if (log) { nextLog = Time.time + 2f; Log(); } }
@@ -281,7 +281,7 @@ namespace TU160Runtime
             val[(int)S.ClimbMs] = vel.y;
             val[(int)S.Heading] = heading;
             float n = Vector3.Dot(aircraft.accel + Vector3.up, tf.up);
-            gSmooth = float.IsNaN(gSmooth) || float.IsNaN(n) ? n : gSmooth + (n - gSmooth) * .5f;
+            gSmooth = float.IsNaN(gSmooth) || float.IsNaN(n) ? n : gSmooth + (n - gSmooth) * (1f - Mathf.Exp(-14f * Mathf.Max(Time.deltaTime, .015f)));
             float g = gSmooth; val[(int)S.G] = g; if (g > gMax) gMax = g; val[(int)S.GMax] = gMax;
             float aoa = 0f;
             if (speed > 10f) { var lv = cockpitPart.transform.InverseTransformDirection(cockpitPart.rb.velocity); aoa = Mathf.Atan2(lv.y, lv.z) * -57.29578f; }

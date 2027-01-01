@@ -68,9 +68,14 @@ namespace Y20Runtime
             public ShadowCastingMode shadows;
             public float aspect;
             public bool lit, receiveShadows, failed, dirty = true;
+            // the page in work: what it shows and its own copy of the readings
+            public PageWorker press;
+            public readonly Y20ScreenData seen = new Y20ScreenData();
+            public readonly Y20FlightHistory track = new Y20FlightHistory();
+            public int drawn, heading, altitude, holds; public bool whole; public float due;
         }
 
-        const float TickSeconds = .05f, LogSeconds = 10f;
+        const float TickSeconds = .015f, LogSeconds = 10f;
         readonly Y20FlightHistory history = new Y20FlightHistory();
         int headingBug = -1, altitudeBug = -1;
         int holdModes;
@@ -92,7 +97,7 @@ namespace Y20Runtime
         BayDoor[] doors = new BayDoor[0]; float[] doorOpen = new float[0];
         readonly Y20FuelFlowMeter flow = new Y20FuelFlowMeter();
         readonly float[] engPower = new float[Y20ScreenData.Engines];
-        float nextTick, nextLog, gMax; int otherCursor, ticks; bool wasDead, screensFailed, dialsFailed;
+        float nextTick, nextLog, gMax; int ticks; bool wasDead, screensFailed, dialsFailed;
         readonly Stopwatch watch = new Stopwatch(); double costMs, peakMs; int costTicks;
 
         // ------------------------------------------------------------------ bind
@@ -348,7 +353,9 @@ namespace Y20Runtime
         // ------------------------------------------------------------------ update
         void Update()
         {
-            if (!aircraft || Time.time < nextTick) return;
+            if (!aircraft) return;
+            ShowScreens();
+            if (Time.time < nextTick) return;
             nextTick = Time.time + TickSeconds;
             if (!CockpitDrawn()) return;
             watch.Reset(); watch.Start();
@@ -363,22 +370,11 @@ namespace Y20Runtime
                 try
                 {
                     Read(dead);
-                    // Prime new pages immediately. Stagger PFD redraws on alternating
-                    // 20 Hz ticks and rotate one additional page through the others.
-                    int extra = -1;
-                    for (int i = 0; i < screens.Count; i++)
+                    // The flight pages follow every frame, the others thirty times a second.
+                    foreach (var s in screens)
                     {
-                        int slot = (otherCursor + i) % screens.Count;
-                        var s = screens[slot];
-                        if (s.page == 0 || s.page == 5 || s.failed) continue;
-                        extra = slot; otherCursor = (slot+1) % screens.Count; break;
-                    }
-                    for (int i = 0; i < screens.Count; i++)
-                    {
-                        var s = screens[i];
-                        bool primary = s.page == 0 || s.page == 5;
-                        if (s.dirty || dead != wasDead || (!dead && (i == extra || (primary && (ticks+s.index)%2 == 0))))
-                            BuildScreen(s);
+                        if (dead != wasDead) s.dirty = true;
+                        if (s.dirty || !dead && Time.time >= s.due) BuildScreen(s);
                     }
                 }
                 catch (Exception e) { ScreensFail("stopped", e); }
@@ -549,9 +545,16 @@ namespace Y20Runtime
         {
             if (s.texture) Destroy(s.texture);
             s.canvas = new Y20FlightDisplay(s.page);
+            var canvas = s.canvas;
+            s.press = new PageWorker(() =>
+            {
+                if (s.whole) canvas.Draw(s.drawn, s.seen, s.track, s.heading, s.altitude, s.holds);
+                else Array.Clear(canvas.Pixels, 0, canvas.Pixels.Length);
+            });
             int w = s.canvas.Width, h = s.canvas.Height;
             s.texture = new Texture2D(w,h,TextureFormat.RGBA32,false,false)
             { name = "Y20_MFD_" + s.index, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            s.texture.SetPixelData(s.canvas.Pixels, 0); s.texture.Apply(false, false);      // dark until the first drawing is there
             // Preserve circles and glyph proportions when a page changes panels.
             float ratio = s.aspect * h / w;
             float dx = Mathf.Max(1f,ratio)*.5f, dy = Mathf.Max(1f,1f/ratio)*.5f;
@@ -573,22 +576,45 @@ namespace Y20Runtime
         void BuildScreen(Screen s)
         {
             if (!s.live || !s.renderer || !s.filter || !s.material || s.failed) return;
+            if (s.press != null && !s.press.Ready) return;          // still in work, comes next
             try
             {
                 if (!s.texture || s.canvas == null || s.canvas.Width != Y20FlightDisplay.PageWidth(s.page)
                     || s.canvas.Height != Y20FlightDisplay.PageHeight(s.page)) PreparePage(s);
-                bool local = s.owner && s.owner.parentUnit == aircraft && !s.owner.IsDetached() && s.owner.hitPoints > 0;
-                if (local) s.canvas.Draw(s.page, data, history, headingBug, altitudeBug, holdModes);
-                else Array.Clear(s.canvas.Pixels, 0, s.canvas.Pixels.Length);
-                s.texture.SetPixelData(s.canvas.Pixels, 0);
-                s.texture.Apply(false, false);
-                s.dirty = false; s.updates++;
+                s.whole = s.owner && s.owner.parentUnit == aircraft && !s.owner.IsDetached() && s.owner.hitPoints > 0;
+                s.drawn = s.page; s.heading = headingBug; s.altitude = altitudeBug; s.holds = holdModes;
+                Snapshot<Y20ScreenData>.Copy(data, s.seen); Snapshot<Y20FlightHistory>.Copy(history, s.track);
+                s.due = Time.time + (s.page == 0 || s.page == 5 ? .015f : .03f);
+                s.dirty = false;
+                s.press.Start();
             }
             catch (Exception e)
             {
                 s.failed = true;
                 Y20Log.Error("cockpit display " + s.id + " restored independently: " + e);
                 RestoreScreen(s);
+            }
+        }
+
+        /// <summary>Puts the finished pages on their screens.</summary>
+        void ShowScreens()
+        {
+            foreach (var s in screens)
+            {
+                if (s.failed || s.press == null) continue;
+                try
+                {
+                    if (!s.press.Finished() || !s.texture || s.canvas == null) continue;
+                    s.texture.SetPixelData(s.canvas.Pixels, 0);
+                    s.texture.Apply(false, false);
+                    s.updates++;
+                }
+                catch (Exception e)
+                {
+                    s.failed = true;
+                    Y20Log.Error("cockpit display " + s.id + " restored independently: " + e);
+                    RestoreScreen(s);
+                }
             }
         }
 

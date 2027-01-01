@@ -15,7 +15,7 @@ namespace UH1Y
     [BepInPlugin("local.uh1y.aircraft", "UH-1Y Venom", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.2.0";
+        internal const string Version = "0.2.1";
         internal static Plugin Instance;
         internal static AircraftDefinition Definition;
         internal static AircraftDefinition Donor;

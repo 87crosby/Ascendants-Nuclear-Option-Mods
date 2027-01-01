@@ -118,7 +118,7 @@ namespace FS72
                     var data=history ??= new InstrumentPanel.Plot();
                     deck.Copy(data);
                     press.Start(plot,p=>p.Navigation(data));
-                    plotAt=Time.unscaledTime+.10f;
+                    plotAt=Time.unscaledTime+.03f;
                 }
                 Show(plot);
                 return;
@@ -129,7 +129,7 @@ namespace FS72
                 return;
             }
             if((Time.unscaledTime<next && display && display.mainTexture==picture) || !Camera.main)return;
-            next=Time.unscaledTime+.083f;
+            next=Time.unscaledTime+(Time.smoothDeltaTime<.019f?.015f:.03f);      // the scene is drawn once more for this: with every frame while there is time for it
             if(!standby)
             {
                 var rig=new GameObject("Gyrfalcon chin video"){hideFlags=HideFlags.HideAndDontSave};
@@ -254,7 +254,7 @@ namespace FS72
                 data.Sample(aircraft,waiting);
                 pending=waiting;
                 press.Start(radar,p=>p.Radar(data));
-                radarAt=Time.unscaledTime+.10f;
+                radarAt=Time.unscaledTime+.03f;
             }
             radarOn=true;
             Show(radar);

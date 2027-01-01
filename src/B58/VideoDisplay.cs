@@ -16,7 +16,8 @@ namespace B58
         static readonly Vector3 Fore=new Vector3(0,-.70f,Rig.Datum-2.40f),Aft=new Vector3(0,-.02f,Rig.Datum-25.0f);
         const string Carrier="nose";                                // the part that carries the front window
         const float Droop=8f,Wide=InstrumentPanel.WideField,Narrow=14f;   // degrees
-        const float OwnBeat=.125f,FeedBeat=.066f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
+        const float FeedBeat=.015f;                   // seconds between two pictures. The own camera draws the scene once more, the native feed is only copied
+        static float OwnBeat=>Time.smoothDeltaTime<.019f?.015f:.03f; // with every frame while the game runs smoothly, else every second one
         public MeshRenderer screen;                                 // the camera face, read by the in-game check
         public TargetCam optics;
         public UnitPart nose;

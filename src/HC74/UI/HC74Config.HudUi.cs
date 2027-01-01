@@ -15,9 +15,9 @@ namespace HC74Runtime
             // ---- refresh rates --------------------------------------------------------------------------------------
             /// <summary>HUD apps refresh period (10 Hz). Runtime-chosen: the task bound is 5-10 Hz; the HUD shows moving flaps and
             /// reverser travel, so it takes the upper end. The native managers call Refresh every frame; the apps throttle.</summary>
-            public const float HudRefreshInterval = 0.1f;
+            public const float HudRefreshInterval = 0.03f;
             /// <summary>MFD apps refresh period (5 Hz). Runtime-chosen: stores, doors and countermeasures change slowly.</summary>
-            public const float MfdRefreshInterval = 0.2f;
+            public const float MfdRefreshInterval = 0.03f;
 
             // ---- weapon station boxes ---------------------------------------------------------------------------------
             // R4 runtime-B2: one box per loadable set [V design.json dc-1.7 functional.crew_cockpit.cockpit.tac_screen_apps.HC74

@@ -15,9 +15,9 @@ namespace PALA36Runtime
             // ---- refresh rates --------------------------------------------------------------------------------------
             /// <summary>HUD apps refresh period (10 Hz). Runtime-chosen: the task bound is 5-10 Hz; the HUD shows moving flaps and
             /// reverser travel, so it takes the upper end. The native managers call Refresh every frame; the apps throttle.</summary>
-            public const float HudRefreshInterval = 0.1f;
+            public const float HudRefreshInterval = 0.03f;
             /// <summary>MFD apps refresh period (5 Hz). Runtime-chosen: stores, doors and countermeasures change slowly.</summary>
-            public const float MfdRefreshInterval = 0.2f;
+            public const float MfdRefreshInterval = 0.03f;
 
             // ---- weapon station boxes ---------------------------------------------------------------------------------
             // The first five boxes ARE design.json runtime.components."HUD/MFD apps"."PALA36WeaponStationApp x5": sets [0] Wing Pylons,

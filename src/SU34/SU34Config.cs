@@ -11,7 +11,7 @@ namespace SU34Runtime
         // ---- identity (RUNTIME.md section 3) ----
         public const string PluginGuid = "su34.runtime";
         public const string PluginName = "SU34.Runtime";
-        public const string PluginVersion = "0.2.2";
+        public const string PluginVersion = "0.2.3";
         public const string HarmonyId = "su34.runtime";
         public const string DefinitionKey = SU34Names.DefinitionKey;
         /// <summary>Hard dependency (RUNTIME.md feature 1; skill runtime-companion.md "Plugin shape").</summary>
@@ -75,10 +75,10 @@ namespace SU34Runtime
         // ---- instruments and screens (SU34Instruments.cs / SU34Screens.cs; Tu-160 pattern) ----
         public static class Cockpit
         {
-            /// <summary>Instrument refresh period (s): 20 Hz (Tu-160).</summary>
-            public const float RefreshPeriod = 0.05f;
+            /// <summary>Instrument refresh period (s): every frame up to 60 a second, like the game's own screens.</summary>
+            public const float RefreshPeriod = 0.015f;
             /// <summary>Screen build budget per frame (ms; RUNTIME.md section 4). At least one due screen is built per frame.</summary>
-            public const double ScreenBudgetMs = 0.12;
+            public const double ScreenBudgetMs = 0.4;
             /// <summary>Over-g light: the design positive limit (U4) and a negative limit (estimate, runtime-chosen).</summary>
             public const float OverGPositive = SU34Names.GLimit;
             public const float OverGNegative = -3f;

@@ -16,7 +16,7 @@ namespace KC46
 #if AERIALREFUEL
     [BepInDependency("local.aerialrefuel")]
 #endif
-    [BepInPlugin("local.kc46", "KC-46A Pegasus", "0.1.4")]
+    [BepInPlugin("local.kc46", "KC-46A Pegasus", "0.1.5")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

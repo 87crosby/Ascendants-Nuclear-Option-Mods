@@ -15,7 +15,7 @@ namespace HC87
     // the installed game. No stock prefab or shared content is written to disk.
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInPlugin("local.hc87", "HC-87", "0.2.1")]
+    [BepInPlugin("local.hc87", "HC-87", "0.2.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;

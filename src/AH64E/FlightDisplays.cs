@@ -26,6 +26,12 @@ namespace AH64E
             internal bool auto = true;
             internal readonly InstrumentPanel.Soft[] softs = new InstrumentPanel.Soft[24];
             internal int softCount;
+            // Each display has its own worker, canvas and copy of the readings: all of them can be drawn at the same time.
+            internal InstrumentPanel panel;
+            internal PagePress press;
+            internal readonly Readings data = new Readings();
+            internal Action<InstrumentPanel> draw;
+            internal float next;
         }
         readonly Face[] faces = { new Face(), new Face() };
         CockpitCondition condition;
@@ -37,16 +43,16 @@ namespace AH64E
         internal float Minutes => senses?.Minutes ?? 0;
         const int Pixels = 800;
         const float Bright = .74f;
+        // Seconds between two drawings of each page, in the order of Page: flight with every frame, map fast, lists ten times a second.
+        static readonly float[] Period = { .015f,.05f,.03f,.05f,.1f,.1f,.1f,.05f };
         static readonly float[] Levels = { .22f, .45f, .7f, 1f };
-        InstrumentPanel panel;
-        PagePress press;
         PylonCount pylons;
-        int brightness = 3, feedWidth, feedHeight, drawing = -1, turn;
-        float next, range = 10000;
+        int brightness = 3, feedWidth, feedHeight, hurried = -1;
+        float checkAt, range = 10000;
+        bool read;                          // the readings of this frame are in
         MeshRenderer video;
         Material videoMat;
         static readonly Action<InstrumentPanel> Dark = p => { p.Blank(); p.softCount = 0; };
-        Action<InstrumentPanel> draw;
         static readonly System.Reflection.FieldInfo NativeCamera = typeof(TargetCam).GetField("cam",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         // Only the weapon and the countermeasure line of the head-up display read this flag. The game sets it for the donor's
@@ -69,30 +75,38 @@ namespace AH64E
                 aimed = -1; finger = Touch.None;
                 return;
             }
-            if (press != null && press.Collect() && drawing >= 0)
-            {
-                var done = faces[drawing];
-                Array.Copy(panel.softs, done.softs, done.softs.Length);
-                done.softCount = panel.softCount;
-            }
+            foreach (var f in faces)
+                if (f.press != null && f.press.Collect())
+                {
+                    Array.Copy(f.panel.softs, f.softs, f.softs.Length);
+                    f.softCount = f.panel.softCount;
+                }
             if (condition != null) Keys();
-            if (Time.unscaledTime < next || press != null && !press.Ready) return;
-            next = Time.unscaledTime + .033f;
             if (condition == null && !Begin()) return;
-            condition.Read();
-            TakeOff();
-            Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
-            Letters.Light(lettering, LeftOnline);
+            float now = Time.unscaledTime;
+            if (now >= checkAt)
+            {
+                checkAt = now + .03f;
+                condition.Read();
+                TakeOff();
+                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                Letters.Light(lettering, LeftOnline);
+            }
             var video_ = Feed();
             Show(video_);
-            // One screen per tick, each about fifteen times a second; the one under the finger comes first. The values
+            // Every display that is due starts now. The one under the finger does not wait for its time. The values
             // are read here and drawn on a worker until the next collection.
-            turn = touched >= 0 ? touched : 1 - turn;
-            touched = -1;
-            var face = faces[turn];
-            if (!face.picture) return;
-            drawing = turn;
-            press.Start(face.picture, Online(turn) ? Compose(turn) : Dark);
+            hurried = touched; touched = -1;
+            read = false;
+            for (int k = 0; k < faces.Length; k++)
+            {
+                var f = faces[k];
+                if (!f.picture || !f.glass) continue;
+                if (!f.press.Ready) { if (k == hurried) touched = k; continue; }
+                if (k != hurried && now < f.next) continue;
+                f.next = now + Period[(int)Shown(k)];
+                f.press.Start(f.picture, Online(k) ? Compose(k) : Dark);
+            }
         }
 
         bool Begin()
@@ -103,15 +117,17 @@ namespace AH64E
             senses = new CabinScreens(aircraft, shafts, turbines, tail);
             pylons = new PylonCount(aircraft);
             NativeScreen?.Invoke(aircraft, new object[] { false });
-            panel = new InstrumentPanel(Pixels, Pixels);
-            press = new PagePress(panel);
-            draw = p => p.Draw(readings);
+            foreach (var f in faces)
+            {
+                f.press = new PagePress(f.panel = new InstrumentPanel(Pixels, Pixels));
+                f.draw = p => p.Draw(f.data);
+            }
             faces[0].glass = left; faces[1].glass = right;
             // On the ground the pilot starts with the engines, in the air with the flight page.
             faces[0].first = faces[0].page = aircraft.radarAlt < 5 && aircraft.speed < 5 ? Page.Engine : Page.Flight;
             faces[1].first = faces[1].page = Page.Map;
             for (int i = 0; i < 2; i++)
-                if (faces[i].glass) faces[i].material = CabinScreens.Material(faces[i].glass, faces[i].picture = press.Sheet(i == 0 ? "AH64E_Left" : "AH64E_Right"), Bright);
+                if (faces[i].glass) faces[i].material = CabinScreens.Material(faces[i].glass, faces[i].picture = faces[i].press.Sheet(i == 0 ? "AH64E_Left" : "AH64E_Right"), Bright);
             return true;
         }
 
@@ -131,18 +147,23 @@ namespace AH64E
 
         Action<InstrumentPanel> Compose(int i)
         {
-            condition.Survey(readings);
-            senses.Read(readings, Time.unscaledTime);
-            var r = readings;
-            pylons.Read(ref r);
+            if (!read)
+            {
+                read = true;
+                condition.Survey(readings);
+                senses.Read(readings, Time.unscaledTime);
+                var r = readings;
+                pylons.Read(ref r);
+                float glow = Bright * Levels[brightness] * CabinScreens.Daylight(senses.Hour);
+                for (int k = 0; k < 2; k++) CabinScreens.Glow(faces[k].material, glow);
+                CabinScreens.Glow(videoMat, glow);
+            }
             readings.page = Shown(i);
             readings.hot = aimed == i ? finger : Touch.None;
             readings.mapRange = range;
             readings.camW = feedWidth; readings.camH = feedHeight;
-            float glow = Bright * Levels[brightness] * CabinScreens.Daylight(senses.Hour);
-            for (int k = 0; k < 2; k++) CabinScreens.Glow(faces[k].material, glow);
-            CabinScreens.Glow(videoMat, glow);
-            return draw;
+            Snapshot<Readings>.Copy(readings, faces[i].data);
+            return faces[i].draw;
         }
 
         // Values for the up-front display. Called on the main thread by the instruments, which own its drawing.

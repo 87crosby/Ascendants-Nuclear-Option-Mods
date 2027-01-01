@@ -138,7 +138,7 @@ namespace AH1Z
             else if(nextUpdate>0 && press.Ready && !faces.enabled)faces.enabled=true;
             if(frontFaces)frontFaces.enabled=faces.enabled && displays && displays.RightOnline;
             if(Time.unscaledTime<nextUpdate || !press.Ready)return;
-            nextUpdate=Time.unscaledTime+.066f;
+            nextUpdate=Time.unscaledTime+.03f;
             for(int i=0;i<values.Length;i++)values[i]=Reading(i);
             if(displays){displays.Describe(front);CabinScreens.Glow(faceMaterial,.42f*displays.Light);}
             CabinScreens.Attitude(aircraft.transform,out front.pitch,out front.sine,out front.cosine);

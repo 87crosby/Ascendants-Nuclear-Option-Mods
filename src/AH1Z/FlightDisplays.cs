@@ -30,6 +30,11 @@ namespace AH1Z
             internal bool auto = true;
             internal readonly InstrumentPanel.Soft[] softs = new InstrumentPanel.Soft[24];
             internal int softCount;
+            // Each display has its own worker, canvas and copy of the readings: all of them can be drawn at the same time.
+            internal InstrumentPanel panel;
+            internal PagePress press;
+            internal readonly Readings data = new Readings();
+            internal Action<InstrumentPanel> draw;
             internal float next;
             internal Page shown;
             internal bool ready, powered;
@@ -38,7 +43,8 @@ namespace AH1Z
         }
         readonly Face[] faces = { new Face(), new Face(), new Face(), new Face(), new Face() };
         static readonly string[] Labels = { "Left","Right","DFD","FrontL","FrontR" };
-        static readonly float[] Period = { .067f,.145f,.205f,.145f,.275f,.24f,.45f,.18f,.087f,.095f,.121f };
+        // Seconds between two drawings of each page, in the order of Page: flight with every frame, map and hover fast, lists ten times a second.
+        static readonly float[] Period = { .015f,.05f,.03f,.05f,.1f,.1f,.1f,.05f,.03f,.1f,.05f };
         CockpitCondition condition;
         CabinScreens senses;
         readonly Readings readings = new Readings();
@@ -49,18 +55,16 @@ namespace AH1Z
         const int Pixels = 800;
         const float Bright = .74f;
         static readonly float[] Levels = { .22f, .45f, .7f, 1f, 1.25f };
-        InstrumentPanel panel;
-        PagePress press;
         PylonCount pylons;
-        int brightness = 3, feedWidth, feedHeight, drawing = -1, turn;
-        float next, range = 10000;
+        int brightness = 3, feedWidth, feedHeight, hurried = -1;
+        float checkAt, range = 10000;
+        bool read;                          // the readings of this frame are in
         internal float Light => Levels[brightness] * CabinScreens.Daylight(senses?.Hour ?? 12f);
         bool standby, landing, hover;
         Unit target;
         static readonly System.Reflection.FieldInfo CameraModeField=typeof(TargetCam).GetField("currentMode",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         static readonly Action<InstrumentPanel> Dark = p => { p.Blank(); p.softCount = 0; };
-        Action<InstrumentPanel> draw;
         static readonly System.Reflection.FieldInfo NativeCamera = typeof(TargetCam).GetField("cam",
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         // Only the weapon and the countermeasure line of the head-up display read this flag. The game sets it for the donor's
@@ -88,50 +92,44 @@ namespace AH1Z
                 aimed = -1; finger = Touch.None;
                 return;
             }
-            if (press != null && press.Collect() && drawing >= 0)
-            {
-                var done = faces[drawing];
-                Array.Copy(panel.softs, done.softs, done.softs.Length);
-                done.softCount = panel.softCount;done.ready = true;
-            }
+            foreach (var f in faces)
+                if (f.press != null && f.press.Collect())
+                {
+                    Array.Copy(f.panel.softs, f.softs, f.softs.Length);
+                    f.softCount = f.panel.softCount; f.ready = true;
+                }
             if (condition != null) Keys();
-            if (Time.unscaledTime < next || press != null && !press.Ready) return;
-            next = Time.unscaledTime + .015f;
             if (condition == null && !Begin()) return;
-            condition.Read();
-            TakeOff();
-            Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
-            Letters.Light(lettering, LeftOnline);
+            float now = Time.unscaledTime;
+            if (now >= checkAt)
+            {
+                checkAt = now + .03f;
+                condition.Read();
+                TakeOff();
+                Annunciation = condition.Count > 0 ? condition.Legend(0) : "";
+                Letters.Light(lettering, LeftOnline);
+            }
             var feed = Feed();
             Show(feed,0);Show(feed,1);
             if(dfd)dfd.enabled=faces[2].ready && LeftOnline;
             if(crewDfd)crewDfd.enabled=faces[2].ready && RightOnline;
             if(crewLeft)crewLeft.enabled=faces[3].ready && RightOnline;
             if(crewRight)crewRight.enabled=faces[4].ready && RightOnline;
-            float now=Time.unscaledTime;
-            // Read and schedule one page at a time. A changed selection or power state wins,
-            // then the most overdue page. Front crew displays run on the slower schedule.
-            turn=touched;touched=-1;
-            if(turn<0)
+            // Every display that is due starts now. The one under the finger and one with a new page or power state does not wait for its time. The values
+            // are read here and drawn on a worker until the next collection.
+            hurried = touched; touched = -1;
+            read = false;
+            for (int k = 0; k < faces.Length; k++)
             {
-                float best=0;
-                for(int k=0;k<faces.Length;k++)
-                {
-                    var f=faces[k];
-                    if(!f.picture || !f.glass)continue;
-                    float wait=now-f.next;
-                    if(f.powered!=Online(k) || f.shown!=Shown(k))wait=2;
-                    else if(!f.ready)wait=1;
-                    else if(!f.powered)continue;
-                    if(wait>best){turn=k;best=wait;}
-                }
+                var f = faces[k];
+                if (!f.picture || !f.glass) continue;
+                if (!f.press.Ready) { if (k == hurried) touched = k; continue; }
+                bool power = Online(k), fresh = k == hurried || !f.ready || f.powered != power || f.shown != Shown(k);
+                if (!fresh && (!power || now < f.next)) continue;
+                f.shown = Shown(k); f.powered = power;
+                f.next = now + (k >= 3 ? .4f : Period[(int)f.shown]);
+                f.press.Start(f.picture, power ? Compose(k) : Dark);
             }
-            if(turn<0)return;
-            var face=faces[turn];
-            if(!face.picture || !face.glass)return;
-            drawing=turn;face.shown=Shown(turn);face.powered=Online(turn);
-            face.next=now+(turn>=3?.83f:Period[(int)face.shown]);
-            press.Start(face.picture, face.powered ? Compose(turn) : Dark);
         }
 
         bool Begin()
@@ -142,9 +140,11 @@ namespace AH1Z
             senses = new CabinScreens(aircraft, shafts, turbines, tail);
             pylons = new PylonCount(aircraft);
             NativeScreen?.Invoke(aircraft, new object[] { false });
-            panel = new InstrumentPanel(Pixels, Pixels);
-            press = new PagePress(panel);
-            draw = p => p.Draw(readings);
+            foreach (var f in faces)
+            {
+                f.press = new PagePress(f.panel = new InstrumentPanel(Pixels, Pixels));
+                f.draw = p => p.Draw(f.data);
+            }
             faces[0].glass = left; faces[1].glass = right;
             faces[2].glass=dfd;faces[3].glass=crewLeft;faces[4].glass=crewRight;
             // On the ground the pilot starts with the engines, in the air with the flight page.
@@ -154,7 +154,7 @@ namespace AH1Z
             faces[3].first=faces[3].page=Page.Weapons;
             faces[4].first=faces[4].page=Page.Systems;
             for(int i=0;i<faces.Length;i++)
-                if(faces[i].glass) faces[i].material=CabinScreens.Material(faces[i].glass,faces[i].picture=press.Sheet("AH1Z_"+Labels[i]),Bright);
+                if(faces[i].glass) faces[i].material=CabinScreens.Material(faces[i].glass,faces[i].picture=faces[i].press.Sheet("AH1Z_"+Labels[i]),Bright);
             if(crewDfd)crewDfd.sharedMaterial=faces[2].material;
             return true;
         }
@@ -179,18 +179,23 @@ namespace AH1Z
 
         Action<InstrumentPanel> Compose(int i)
         {
-            condition.Survey(readings);
-            senses.Read(readings, Time.unscaledTime);
-            var r = readings;
-            pylons.Read(ref r);
+            if (!read)
+            {
+                read = true;
+                condition.Survey(readings);
+                senses.Read(readings, Time.unscaledTime);
+                var r = readings;
+                pylons.Read(ref r);
+                float glow=Bright*Light;
+                foreach(var f in faces){CabinScreens.Glow(f.material,glow);CabinScreens.Glow(f.videoMat,glow);}
+            }
             readings.page = Shown(i);
             readings.hot = aimed == i ? finger : Touch.None;
             readings.mapRange = range;
             readings.camW = feedWidth; readings.camH = feedHeight;
             readings.standby=standby || !RightOnline;readings.landing=landing;
-            float glow=Bright*Light;
-            foreach(var f in faces){CabinScreens.Glow(f.material,glow);CabinScreens.Glow(f.videoMat,glow);}
-            return draw;
+            Snapshot<Readings>.Copy(readings, faces[i].data);
+            return faces[i].draw;
         }
 
         // Values for the up-front display. Called on the main thread by the instruments, which own its drawing.

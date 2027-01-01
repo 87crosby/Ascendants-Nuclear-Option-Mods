@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 namespace AH1Z
 {
     // Both are optional. Loading after them lets the weapon menus see their mounts (StoreCatalog).
-    [BepInPlugin("local.ah1z.aircraft", "AH-1Z", "0.2.0")]
+    [BepInPlugin("local.ah1z.aircraft", "AH-1Z", "0.2.1")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
@@ -130,7 +130,7 @@ namespace AH1Z
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("AH1Z 0.2.0 registered. Fixed gear, four pylons, two wing tip launchers, own map icon " + (Definition.mapIcon != Donor.mapIcon ? "loaded." : "missing."));
+                Instance.Logger.LogInfo("AH1Z 0.2.1 registered. Fixed gear, four pylons, two wing tip launchers, own map icon " + (Definition.mapIcon != Donor.mapIcon ? "loaded." : "missing."));
             }
             catch (Exception ex)
             {

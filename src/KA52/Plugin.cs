@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace Ka52
 {
-    [BepInPlugin("local.ka52.aircraft", "Ka-52", "0.5.1")]
+    [BepInPlugin("local.ka52.aircraft", "Ka-52", "0.5.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -125,7 +125,7 @@ namespace Ka52
                     Donor = stock;
                 }
                 __instance.aircraft.Add(Definition);
-                Instance.Logger.LogInfo("KA52 0.5.1 registered with retractable gear, coaxial rotors and two liveries.");
+                Instance.Logger.LogInfo("KA52 0.5.2 registered with retractable gear, coaxial rotors and two liveries.");
             }
             catch (Exception ex)
             {

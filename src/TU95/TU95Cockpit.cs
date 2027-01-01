@@ -84,16 +84,17 @@ namespace TU95Runtime
             public string id; public int kind, owner; public MeshFilter filter; public MeshRenderer renderer; public Mesh original, live;
             public Material originalMat, material; public Vector3 centre, right, up; public float w, h; public bool flip, everBuilt; public int updates;
             public TU95FlightDisplay canvas; public Texture2D texture;
+            // the page in work and its own copy of the readings
+            public PageWorker press; public readonly TU95ScreenData seen = new TU95ScreenData(); public bool dirty = true; public float due;
         }
 
-        const float TickSeconds = .05f, LogSeconds = 10f, BayCountSeconds = 1f;
+        const float TickSeconds = .015f, LogSeconds = 10f, BayCountSeconds = 1f;
         static Material litMat, unlitMat; static string litFrom;
         static readonly AccessTools.FieldRef<BayDoor, float> DoorOpen = TU95Reflect.Field<BayDoor, float>("openAmount");
 
         Aircraft aircraft; UnitPart cockpitPart;
         readonly List<Dial> dials = new List<Dial>();
         readonly List<Screen> screens = new List<Screen>();
-        int[] screenKinds = new int[0];
         readonly List<Renderer> gate = new List<Renderer>();
         readonly TU95ScreenData data = new TU95ScreenData();
         readonly List<IEngine> engines = new List<IEngine>();
@@ -105,7 +106,7 @@ namespace TU95Runtime
         readonly List<Weapon> weaponScratch = new List<Weapon>();
         readonly TU95FuelFlowMeter flow = new TU95FuelFlowMeter();
         readonly float[] engPower = new float[TU95ScreenData.Engines];
-        float nextTick, nextLog, nextBayCount, gMax; int otherCursor, ticks; bool wasDead, screensFailed, dialsFailed;
+        float nextTick, nextLog, nextBayCount, gMax; int ticks; bool wasDead, screensFailed, dialsFailed;
         // per-frame work buffers (no allocation after bind)
         Vector3[] av; Vector2[] auv; Vector3[] an; Vector4[] at;
         readonly Stopwatch watch = new Stopwatch(); double costMs, peakMs; int costTicks;
@@ -250,11 +251,9 @@ namespace TU95Runtime
                 { TU95Log.Warn("cockpit page " + id + ": face " + (s.w * 1000f).ToString("F1", CultureInfo.InvariantCulture) + " x " + (s.h * 1000f).ToString("F1", CultureInfo.InvariantCulture) + " mm differs from the art; dark."); continue; }
                 screens.Add(s);
             }
-            screenKinds = new int[screens.Count];
-            for (int i = 0; i < screens.Count; i++) screenKinds[i] = screens[i].kind;
             if (screens.Count == 0) return;
             var mat = PageMaterial(cockpitPart.transform);
-            if (!mat) { screens.Clear(); screenKinds = new int[0]; TU95Log.Error("cockpit pages: no usable material (lit copy, Sprites/Default, UI/Default); pages stay dark."); return; }
+            if (!mat) { screens.Clear(); TU95Log.Error("cockpit pages: no usable material (lit copy, Sprites/Default, UI/Default); pages stay dark."); return; }
             foreach (var s in screens)
             {
                 Page(s, mat);
@@ -276,8 +275,10 @@ namespace TU95Runtime
             s.live.triangles = s.flip ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 };
             s.live.RecalculateBounds();
             s.canvas = new TU95FlightDisplay(s.kind);
+            s.press = new PageWorker(() => s.canvas.Draw(s.kind, s.owner == 1, s.seen));
             s.texture = new Texture2D(s.canvas.Width, s.canvas.Height, TextureFormat.RGBA32, false, false)
             { name = "TU95_" + s.id, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            s.texture.SetPixelData(s.canvas.Pixels, 0); s.texture.Apply(false, false);      // dark until the first drawing is there
             s.material = new Material(template) { name = "TU95_Display_" + s.id };
             foreach (var p in new[] { "_BaseMap", "_MainTex", "_EmissionMap" }) if (s.material.HasProperty(p)) s.material.SetTexture(p, s.texture);
             s.filter.sharedMesh = s.live; s.renderer.sharedMaterial = s.material;
@@ -371,7 +372,10 @@ namespace TU95Runtime
         // ------------------------------------------------------------------ update
         void Update()
         {
-            if (!aircraft || Time.time < nextTick) return;
+            if (!aircraft) return;
+            if (!screensFailed && screens.Count > 0)
+                try { ShowScreens(); } catch (Exception e) { ScreensFail("stopped", e); }
+            if (Time.time < nextTick) return;
             nextTick = Time.time + TickSeconds;
             if (!CockpitDrawn()) return;
             watch.Reset(); watch.Start();
@@ -386,12 +390,11 @@ namespace TU95Runtime
                 try
                 {
                     Read(dead);
-                    if (dead != wasDead || !screens[0].everBuilt) { foreach (var s in screens) BuildScreen(s); }
-                    else
+                    // The flight pages follow every frame, the others thirty times a second.
+                    foreach (var s in screens)
                     {
-                        if (TU95CockpitLogic.PfdTick(ticks)) foreach (var s in screens) if (s.kind == TU95ScreenPages.Pfd) BuildScreen(s);
-                        int o = TU95CockpitLogic.NextOther(screenKinds, ref otherCursor);
-                        if (o >= 0) BuildScreen(screens[o]);
+                        if (dead != wasDead) s.dirty = true;
+                        if (s.dirty || !dead && Time.time >= s.due) BuildScreen(s);
                     }
                 }
                 catch (Exception e) { ScreensFail("stopped", e); }
@@ -539,11 +542,23 @@ namespace TU95Runtime
 
         void BuildScreen(Screen s)
         {
-            if (!s.texture) return;
-            s.canvas.Draw(s.kind, s.owner == 1, data);
-            s.texture.SetPixelData(s.canvas.Pixels, 0);
-            s.texture.Apply(false, false);
-            s.everBuilt = true; s.updates++;
+            if (!s.texture || !s.press.Ready) return;                   // still in work, comes next
+            Snapshot<TU95ScreenData>.Copy(data, s.seen);
+            s.due = Time.time + (s.kind == TU95ScreenPages.Pfd ? .015f : .03f);
+            s.dirty = false;
+            s.press.Start();
+        }
+
+        /// <summary>Puts the finished pages on their screens.</summary>
+        void ShowScreens()
+        {
+            foreach (var s in screens)
+            {
+                if (s.press == null || !s.press.Finished() || !s.texture) continue;
+                s.texture.SetPixelData(s.canvas.Pixels, 0);
+                s.texture.Apply(false, false);
+                s.everBuilt = true; s.updates++;
+            }
         }
 
         // ------------------------------------------------------------------ failure, log, teardown
@@ -552,7 +567,7 @@ namespace TU95Runtime
             screensFailed = true;
             TU95Log.Error("cockpit pages " + what + "; pages restored to the art quads (dials keep running): " + e);
             try { RestoreScreens(); } catch { }
-            screens.Clear(); screenKinds = new int[0];
+            screens.Clear();
         }
 
         void RestoreScreens()

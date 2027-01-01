@@ -88,7 +88,7 @@ namespace B47M
                 return;
             }
             if(Time.unscaledTime<next || !Camera.main)return;
-            next=Time.unscaledTime+.083f;
+            next=Time.unscaledTime+(Time.smoothDeltaTime<.019f?.015f:.03f);      // the scene is drawn once more for this: with every frame while there is time for it
             if(!standby)
             {
                 var rig=new GameObject("B47 chin video"){hideFlags=HideFlags.HideAndDontSave};

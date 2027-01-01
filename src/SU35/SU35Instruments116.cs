@@ -47,7 +47,6 @@ namespace SU35.Runtime
         MeshRenderer faces;
         Mesh mesh;
         Sheet[] sheets;
-        int turn;
         float nextLight;
 
         internal static void Bind(Aircraft a)
@@ -95,8 +94,8 @@ namespace SU35.Runtime
             if (!shader || !shader.isSupported) throw new InvalidOperationException("No supported display shader");
             var values=new float[InstrumentPanel.StandbyScales.Length];
             sheets=new[]{
-                new Sheet("standby displays",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.07f,shader,(p,s)=>p.Monitors(s)),
-                new Sheet("dials",InstrumentPanel.StandbyWidth,InstrumentPanel.StandbyHeight,.1f,shader,(p,s)=>
+                new Sheet("standby displays",InstrumentPanel.MonitorWidth,InstrumentPanel.MonitorHeight,.015f,shader,(p,s)=>p.Monitors(s)),
+                new Sheet("dials",InstrumentPanel.StandbyWidth,InstrumentPanel.StandbyHeight,.03f,shader,(p,s)=>
                 {
                     values[1]=s.rpmL*100;values[2]=s.rpmR*100;
                     p.Standby(values,s.hour);
@@ -161,14 +160,7 @@ namespace SU35.Runtime
                 }
                 if (!faces) Initialize();
                 float time=Time.time;
-                // One finished picture goes to the graphics card in a frame, the sheets in turn.
-                for (int i=0;i<sheets.Length;i++)
-                {
-                    int k=(turn+i)%sheets.Length;
-                    if (!sheets[k].Collect()) continue;
-                    turn=k+1;
-                    break;
-                }
+                foreach (var s in sheets) s.Collect();
                 FlightState now=default;
                 bool read=false;
                 foreach (var s in sheets)
