@@ -100,7 +100,8 @@ namespace XB70M
             // the assembled airframe on a touchdown. Avoid amplifying that
             // pulse when a lightly fuelled main gear cell supports the wing.
             Put(gear, "dampingRate", nose ? 162000f : 345000f);
-            Put(gear, "contactArea", nose ? .145f : .390f);
+            // The nose leg carries a quarter of the weight: with .145 m2 it sank 0.6 m into soft ground beside a runway and the intakes hit.
+            Put(gear, "contactArea", nose ? .360f : .390f);
             Put(gear, "frictionCoef", nose ? .58f : .63f);
             Put(gear, "response", nose ? .74f : .86f);
             Put(gear, "rollingResistance", .019f);

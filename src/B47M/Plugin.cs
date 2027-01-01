@@ -44,6 +44,7 @@ namespace B47M
             Fit.Install(h);
             B47Menu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             CanopyRig.Install(h);
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
@@ -108,7 +109,7 @@ namespace B47M
                     def.code="B-47M";
                     def.WorkshopTag=def.unitName="B-47M";
                     def.bogeyName="B-47M";
-                    def.description="Six-engine Stratojet heavy refit. Tandem glass flight deck, bicycle undercarriage, one inboard weapon pylon per wing and an internal weapons bay. Uses an XL hangar or a clear paved apron.";
+                    def.description="Six-engine Stratojet heavy refit. Tandem glass flight deck, bicycle undercarriage, one inboard weapon pylon per wing and an internal weapons bay. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=32.64f;def.width=35.36f;def.height=8.53f;def.value=165;
                     def.radarSize=1.88f;
                     def.unitPrefab=prefab;

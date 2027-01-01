@@ -42,6 +42,7 @@ namespace B1B
             }
             B1BMenu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
             SweepLabel.Install(h);
@@ -114,7 +115,7 @@ namespace B1B
                     def.code="B-1B";
                     def.WorkshopTag=def.unitName="B-1B Lancer";
                     def.bogeyName="B-1B";
-                    def.description="Swing-wing heavy bomber. Four F101 engines with reheat, three internal weapon bays, external pylons, a four-seat crew and a modernised glass flight deck. Wings sweep from 15 to 67.5 degrees. Uses an XL hangar or a clear paved apron.";
+                    def.description="Swing-wing heavy bomber. Four F101 engines with reheat, three internal weapon bays, external pylons, a four-seat crew and a modernised glass flight deck. Wings sweep from 15 to 67.5 degrees. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=44.5f;def.width=41.67f;def.height=10.4f;def.value=240;
                     def.radarSize=1.7f;
                     def.unitPrefab=prefab;

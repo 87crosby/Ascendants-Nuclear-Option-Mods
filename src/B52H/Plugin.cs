@@ -42,6 +42,7 @@ namespace B52H
             }
             B52HMenu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             CrewEscape.Install(h);
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
@@ -108,7 +109,7 @@ namespace B52H
                     def.code="B-52H";
                     def.WorkshopTag=def.unitName="B-52H";
                     def.bogeyName="B-52H";
-                    def.description="Eight-engine heavy bomber. Swept wings, tandem landing gear, high-density internal bay and four underwing pylon pairs. Uses an XL hangar or a clear paved apron.";
+                    def.description="Eight-engine heavy bomber. Swept wings, tandem landing gear, high-density internal bay and four underwing pylon pairs. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=48.5f;def.width=56.4f;def.height=12.4f;def.value=225;
                     def.radarSize=2.6f;
                     def.unitPrefab=prefab;

@@ -42,6 +42,7 @@ namespace XB70M
             }
             XB70MMenu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
             // Observe the pilot command just before flight assistance transforms it.
@@ -107,7 +108,7 @@ namespace XB70M
                     def.code="XB-70M";
                     def.WorkshopTag=def.unitName="XB-70M";
                     def.bogeyName="XB-70M";
-                    def.description="Valkyrie. Six engines, folding delta tips, canards, high-density internal weapons bay and a two-seat digital flight deck. Uses an XL hangar or a clear paved apron.";
+                    def.description="Valkyrie. Six engines, folding delta tips, canards, high-density internal weapons bay and a two-seat digital flight deck. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=56.6f;def.width=32f;def.height=9.1f;def.value=225;
                     def.radarSize=2.6f;
                     def.unitPrefab=prefab;

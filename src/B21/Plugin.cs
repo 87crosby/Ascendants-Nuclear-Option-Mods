@@ -41,6 +41,7 @@ namespace B21
             }
             B21Menu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             Ejection.Patch(h);
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
@@ -103,7 +104,7 @@ namespace B21
                     def.code="B-21";
                     def.WorkshopTag=def.unitName="B-21 Raider";
                     def.bogeyName="B-21";
-                    def.description="Subsonic flying wing with a side-by-side flight deck, split elevons and independent left and right bays. Uses an XL hangar or a clear paved apron.";
+                    def.description="Subsonic flying wing with a side-by-side flight deck, split elevons and independent left and right bays. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=22f;def.width=44f;def.height=5.03f;def.value=236;
                     def.radarSize=.28f;
                     def.unitPrefab=prefab;

@@ -43,6 +43,7 @@ namespace B36M
             Escape.Hooks(h);
             B36Menu.Install(h);
             Parking.Install(h);
+            LargeHangar.Install(h,m=>Debug.LogWarning(m));
             h.Patch(AccessTools.DeclaredMethod(typeof(AeroPart),nameof(AeroPart.Repair)),postfix:Patch(nameof(AfterRepair)));
             Flight.InstallAiGuard(h);
             h.Patch(AccessTools.DeclaredMethod(typeof(PylonIndicator),"Start"),prefix:Patch(nameof(FitDisplay)));
@@ -139,7 +140,7 @@ namespace B36M
                     def.code="B-36M";
                     def.WorkshopTag=def.unitName="B-36M";
                     def.bogeyName="B-36M";
-                    def.description="Modernized heavy strategic bomber with six pusher propellers, four jets, a glass flight deck, three internal bomb bays and one pylon under each wing root. Uses an XL hangar or a clear paved apron.";
+                    def.description="Modernized heavy strategic bomber with six pusher propellers, four jets, a glass flight deck, three internal bomb bays and one pylon under each wing root. Starts from the large hangar of an air base or from a clear paved apron.";
                     def.length=49.41f;def.width=70.104f;def.height=14.26f;def.value=280;
                     def.radarSize=3.4f;
                     def.unitPrefab=prefab;
