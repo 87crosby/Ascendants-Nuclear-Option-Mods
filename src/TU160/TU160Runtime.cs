@@ -43,7 +43,7 @@ namespace TU160Runtime
     [BepInPlugin("tu160.runtime", "Tu-160 runtime companion", Version)]
     public sealed class TU160RuntimePlugin : BaseUnityPlugin
     {
-        internal const string Version = "0.8.2";
+        internal const string Version = "0.8.3";
         internal const string Key = "TU160";
         internal static ManualLogSource Log;
         // 0.7.0: the plugin's config (BepInEx/config/tu160.runtime.cfg), read by TU160SkinBind ([Skin]) and the contact exclusion ([Physics])
@@ -65,6 +65,7 @@ namespace TU160Runtime
                 Joints035.Install(new Harmony("tu160.runtime"), "TU160");
                 Fix035.Install(new Harmony("tu160.runtime"), Logger);
                 new Harmony("tu160.runtime").PatchAll(typeof(TU160RuntimePlugin).Assembly);
+                LargeHangar.Install(new Harmony("tu160.runtime"), m => Log.LogWarning(m));
                 Log.LogInfo("Tu-160 runtime " + Version + " active: own-part contact exclusion within " +
                     TU160ContactExclusion.Margin.ToString("0.###", CultureInfo.InvariantCulture) + " m, swing wings swept over their whole range");
             }
@@ -695,7 +696,17 @@ namespace TU160Runtime
         {
             if (!ready) return;
             // Simple physics or a remote copy: restore once, then stay idle until local complex physics returns, which re-applies every pair.
-            if (!Local(aircraft) || !Complex(aircraft)) { if (!idle) { RestoreAll(); idle = true; } return; }
+            // While the game keeps the aircraft as one body the flags stay as they are: the separate bodies live until the end of the frame, and flags restored
+            // before that let the overlapping hulls push each other out of place. Only what has come off meets its neighbours again.
+            if (!Local(aircraft)) { if (!idle) { RestoreAll(); idle = true; } return; }
+            if (!Complex(aircraft))
+            {
+                if (idle && !full) return;
+                idle = true; ClearChainMemo();
+                foreach (var owner in owners)
+                    if (!Attached(owner.a) || !Attached(owner.b)) { if (owner.intakeCohort) CancelIntakeCohort(owner); foreach (var pair in owner.pairs) Restore(pair); }
+                return;
+            }
             if (idle) { idle = false; full = true; }
             overlapBounds.Clear(); cohortColliderBodies.Clear(); LastPenetrationQueryCount = 0; LastBoundsRejectionCount = 0;
             ReconcileRepairs();
@@ -847,8 +858,6 @@ namespace TU160Runtime
         static class AfterComplex { static void Postfix(Aircraft __instance) { try { Synchronize(__instance); } catch (Exception e) { TU160RuntimePlugin.Log?.LogWarning("Tu-160 contact exclusion skipped: " + e.Message); } } }
         [HarmonyPatch(typeof(Unit), nameof(Unit.InitializeUnit))]
         static class AfterInitialization { static void Postfix(Unit __instance) { try { if (__instance is Aircraft a) Synchronize(a); } catch (Exception e) { TU160RuntimePlugin.Log?.LogWarning("Tu-160 contact exclusion skipped: " + e.Message); } } }
-        [HarmonyPatch(typeof(Aircraft), nameof(Aircraft.SetSimplePhysics))]
-        static class BeforeSimple { static void Prefix(Aircraft __instance) { var filter = Existing(__instance); if (filter) filter.Guarded(filter.RestoreAll); } }
         [HarmonyPatch(typeof(UnitPart), "OnJointBreak")]
         static class OnNativeJointBreak { static void Prefix(UnitPart __instance) { var f = Existing(__instance); if (f) f.JointBreak(__instance); } }
         [HarmonyPatch(typeof(UnitPart), nameof(UnitPart.SpawnFragments))]
