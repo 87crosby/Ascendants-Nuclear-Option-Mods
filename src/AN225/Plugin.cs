@@ -13,7 +13,7 @@ namespace AN225
 {
     // Register before native indexing. Only the inactive system graph comes from
     // the installed game. No stock prefab or shared content is written to disk.
-    [BepInPlugin("local.an225", "An-225 Mriya", "0.1.2")]
+    [BepInPlugin("local.an225", "An-225 Mriya", "0.1.3")]
     [BepInDependency(HangarGuard.XLHangar, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("local.armory", BepInDependency.DependencyFlags.SoftDependency)]
@@ -129,7 +129,8 @@ namespace AN225
                     ap.name="AN225_Parameters";
                     ap.aircraftName=def.unitName;
                     ap.rankRequired=4;
-                    ap.HUDExtras=ap.physicalHUDExtras=null;         // the donor's extras belong to its own systems
+                    // Without the gauges of the head-up display the aircraft still flies, so a fault there is reported and the donor's own set stays.
+                    try{HeadUp.Install(__instance,ap,holder);}catch(Exception ex){Instance.Logger.LogError("An-225: head-up gauges, "+ex.Message);}
                     ap.liveries=new List<AircraftParameters.Livery>{
                         new AircraftParameters.Livery{name="Service grey",faction=null,assetReference=stock.aircraftParameters.liveries.First().assetReference}
                     };

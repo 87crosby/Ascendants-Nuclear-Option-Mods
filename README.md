@@ -18,7 +18,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's XL Hangar](src/XLHangar) | 2.0.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/XLHangar-v2.0.1) |
 | [Ascendant's AH-1Z Viper](src/AH1Z) | 0.2.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH1Z-v0.2.0) |
 | [Ascendant's AH-64E Apache Guardian](src/AH64E) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AH64E-v0.1.1) |
-| [Ascendant's An-225 Mriya](src/AN225) | 0.1.2 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AN225-v0.1.2) |
+| [Ascendant's An-225 Mriya](src/AN225) | 0.1.3 | Armory, Blueprinter, XL Hangar | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/AN225-v0.1.3) |
 | [Ascendant's B-1B Lancer](src/B1B) | 0.2.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B1B-v0.2.3) |
 | [Ascendant's B-21 Raider](src/B21) | 0.3.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B21-v0.3.3) |
 | [Ascendant's B-36M](src/B36M) | 0.4.4 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B36M-v0.4.4) |
@@ -26,7 +26,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's B-52H](src/B52H) | 0.4.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B52H-v0.4.3) |
 | [Ascendant's B-58M Hustler](src/B58) | 0.1.0 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/B58-v0.1.0) |
 | [Ascendant's BSO-1](src/BSO1) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/BSO1-v0.1.1) |
-| [Ascendant's C-17A Globemaster III](src/C17) | 0.1.4 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/C17-v0.1.4) |
+| [Ascendant's C-17A Globemaster III](src/C17) | 0.1.5 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/C17-v0.1.5) |
 | [Ascendant's CI-109](src/CI109) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/CI109-v0.2.1) |
 | [Ascendant's F-15EX Eagle II](src/F15EX) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/F15EX-v0.1.1) |
 | [Ascendant's F-35A Lightning II](src/F35A) | 0.2.3 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/F35A-v0.2.3) |
@@ -45,7 +45,7 @@ The simplest way to install is the [Nuclear Option Mod Manager](https://github.c
 | [Ascendant's J-35](src/J35) | 0.2.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/J35-v0.2.1) |
 | [Ascendant's J-36](src/J36) | 0.3.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/J36-v0.3.1) |
 | [Ascendant's Ka-52 Alligator](src/KA52) | 0.5.1 | Armory | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KA52-v0.5.1) |
-| [Ascendant's KC-46A Pegasus](src/KC46) | 0.1.3 | Armory, Aerial Refuel | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KC46-v0.1.3) |
+| [Ascendant's KC-46A Pegasus](src/KC46) | 0.1.4 | Armory, Aerial Refuel | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/KC46-v0.1.4) |
 | [Ascendant's MC-31](src/PALA36) | 0.5.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/PALA36-v0.5.2) |
 | [Ascendant's MC-36](src/MC36) | 0.9.2 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MC36-v0.9.2) |
 | [Ascendant's MH-47G Chinook](src/MH47) | 0.1.1 | Armory, Blueprinter | [download](https://github.com/87crosby/Ascendants-Nuclear-Option-Mods/releases/tag/MH47-v0.1.1) |

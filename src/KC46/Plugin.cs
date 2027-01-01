@@ -16,7 +16,7 @@ namespace KC46
 #if AERIALREFUEL
     [BepInDependency("local.aerialrefuel")]
 #endif
-    [BepInPlugin("local.kc46", "KC-46A Pegasus", "0.1.3")]
+    [BepInPlugin("local.kc46", "KC-46A Pegasus", "0.1.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -135,7 +135,8 @@ namespace KC46
                     ap.name="KC46_Parameters";
                     ap.aircraftName=def.unitName;
                     ap.rankRequired=3;
-                    ap.HUDExtras=ap.physicalHUDExtras=null;         // the donor's extras belong to its own systems
+                    // Without the gauges of the head-up display the aircraft still flies, so a fault there is reported and the donor's own set stays.
+                    try{HeadUp.Install(__instance,ap,holder);}catch(Exception ex){Instance.Logger.LogError("KC-46: head-up gauges, "+ex.Message);}
                     ap.liveries=new List<AircraftParameters.Livery>{
                         new AircraftParameters.Livery{name="Service grey",faction=null,assetReference=stock.aircraftParameters.liveries.First().assetReference}
                     };
